@@ -32,8 +32,9 @@ final class GatewayService extends ServiceDefinition
 }
 ```
 
-Bind it in the tool's service provider (`$this->app->singleton(ServiceDefinition::class, GatewayService::class)`);
-the package registers `serve`, `stop`, `service:install` and `service:uninstall`. A client:
+Bind it in the tool's service provider (`$this->app->singleton(ServiceDefinition::class, GatewayService::class)`)
+and list `TheVosCache\McpSuite\Service\ServiceServiceProvider::class` in `config/app.php` (Laravel Zero does not
+discover package providers); the package registers `serve`, `stop`, `service:install` and `service:uninstall`. A client:
 `$definition->client(['client' => 'cli', 'name' => 'status'])->call('status')`.
 
 ## Fit for aibus (checked against `ai-bus-mcp/docs/api/v1.md`)
