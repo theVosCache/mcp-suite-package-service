@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this package. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versions follow [semantic versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-16
+
+### Added
+- The service API standard, version 1 (`docs/standard.md`).
+- `ServiceDefinition`, `Handler`, `Call`, `ServiceError`, `Deferred`: the extension points for a tool's service.
+- `Service`: hello, the client-kind check, base methods, events with a filter, long-polls, handing a connection over.
+- `SocketServer` on ReactPHP: one service per home, a private socket, signals.
+- `ServiceClient`: blocking calls, events, start when missing, reconnect with a resume hook.
+- `LaunchAgent` and the `serve`, `stop`, `service:install`, `service:uninstall` commands.
+- `InProcessClient` and `ManualTimers` for tests.
+
+[Unreleased]: https://github.com/theVosCache/mcp-suite-package-service/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.0
