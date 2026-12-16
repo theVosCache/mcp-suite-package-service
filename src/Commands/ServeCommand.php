@@ -32,6 +32,10 @@ final class ServeCommand extends ServiceCommand
             return self::FAILURE;
         }
 
+        if ($server->isStopped()) {
+            // Stopped while it started (a signal right after the socket appeared): the loop must not run then.
+            return self::SUCCESS;
+        }
         $this->line("The {$definition->name()} service listens on {$definition->socketPath()}.");
         $server->loop()->run();
 

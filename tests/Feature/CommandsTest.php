@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use React\EventLoop\Loop;
 use Symfony\Component\Process\Process;
 use Tests\Fixtures\DemoService;
 use Tests\Support\FakeLaunchctl;
 use TheVosCache\McpSuite\Service\Launchd\Launchctl;
+use TheVosCache\McpSuite\Service\Server\Service;
 use TheVosCache\McpSuite\Service\Server\ServiceDefinition;
 
 beforeEach(function () {
@@ -60,4 +62,27 @@ it('installs and uninstalls the launchd agent', function () {
     $this->artisan('service:uninstall')->assertSuccessful();
 
     expect(file_exists($this->home.'/LaunchAgents/nl.thevoscache.demo.plist'))->toBeFalse();
+});
+
+it('serve ends when the service was stopped before its loop ran', function () {
+    // A stop signal can come right after the socket appears and before serve runs the loop.
+    $definition = new class($this->home) extends DemoService
+    {
+        public function boot(Service $service): void
+        {
+            $service->stop();
+        }
+    };
+    app()->instance(ServiceDefinition::class, $definition);
+    $hung = false;
+    $guard = Loop::get()->addTimer(2, function () use (&$hung) {
+        $hung = true;
+        Loop::get()->stop();
+    });
+
+    $this->artisan('serve')->assertSuccessful();
+    Loop::get()->cancelTimer($guard);
+
+    expect($hung)->toBeFalse()
+        ->and(file_exists($this->home.'/demo.sock'))->toBeFalse();
 });

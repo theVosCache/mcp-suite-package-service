@@ -32,6 +32,8 @@ final class SocketServer
 
     private bool $stopped = false;
 
+    private ?Closure $onSignal = null;
+
     public function __construct(private readonly ServiceDefinition $definition, ?LoopInterface $loop = null)
     {
         $this->loop = $loop ?? Loop::get();
@@ -58,9 +60,15 @@ final class SocketServer
         $this->start();
         // A stop that came before the loop ran (a signal right after the socket appeared) already happened: the loop's
         // own stop() does not carry over to a later run(), so it must not start then.
-        if (! $this->stopped) {
+        if (! $this->isStopped()) {
             $this->loop->run();
         }
+    }
+
+    /** Whether the service was stopped (also before its loop ran). */
+    public function isStopped(): bool
+    {
+        return $this->stopped;
     }
 
     public function start(): void
@@ -88,8 +96,9 @@ final class SocketServer
         // signal would still kill without its stopping hook.
         $this->service->onStop(fn () => $this->stop());
         if (function_exists('pcntl_signal')) {
+            $this->onSignal = fn () => $this->service->stop();
             foreach ([SIGTERM, SIGINT, SIGHUP] as $signal) {
-                $this->loop->addSignal($signal, fn () => $this->service->stop());
+                $this->loop->addSignal($signal, $this->onSignal);
             }
         }
 
@@ -113,6 +122,13 @@ final class SocketServer
     public function stop(): void
     {
         $this->stopped = true;
+        // A signal listener keeps a loop running: removed, so a shared loop (tests, an in-process serve) can end.
+        if ($this->onSignal instanceof Closure) {
+            foreach ([SIGTERM, SIGINT, SIGHUP] as $signal) {
+                $this->loop->removeSignal($signal, $this->onSignal);
+            }
+            $this->onSignal = null;
+        }
         $this->socket?->close();
         $this->socket = null;
         $path = $this->definition->socketPath();

@@ -5,6 +5,13 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-16
+
+### Fixed
+- `serve` (the command) had the same start-up race as `SocketServer::run()` in 0.1.1: a stop during the start left
+  its loop running. It now ends then. `SocketServer::isStopped()` says whether the service was stopped.
+- A stopped `SocketServer` removes its signal listeners, which kept a shared event loop running.
+
 ## [0.1.1] - 2026-12-16
 
 ### Fixed
@@ -24,6 +31,7 @@ versions follow [semantic versioning](https://semver.org/).
 - `LaunchAgent` and the `serve`, `stop`, `service:install`, `service:uninstall` commands.
 - `InProcessClient` and `ManualTimers` for tests.
 
-[Unreleased]: https://github.com/theVosCache/mcp-suite-package-service/compare/0.1.1...HEAD
+[Unreleased]: https://github.com/theVosCache/mcp-suite-package-service/compare/0.1.2...HEAD
+[0.1.2]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.2
 [0.1.1]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.1
 [0.1.0]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.0
