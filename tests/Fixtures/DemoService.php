@@ -81,6 +81,10 @@ class DemoService extends ServiceDefinition
     public function stopping(Service $service): void
     {
         $this->stopped = true;
+        // A real process leaves a mark, so a test can see the hook ran before the process ended.
+        if (is_dir($this->home)) {
+            file_put_contents($this->home.'/stopped', 'stopped');
+        }
     }
 }
 

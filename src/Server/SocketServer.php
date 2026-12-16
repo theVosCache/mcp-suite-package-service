@@ -14,7 +14,7 @@ use RuntimeException;
 
 /**
  * The service on its Unix socket: one JSON object per line, one service per home (a lock file), the socket only for
- * this user (umask 0077 before it is made), stopped by SIGTERM, SIGINT or service.stop. Runs on the ReactPHP loop;
+ * this user (umask 0077 before it is made), stopped by SIGTERM, SIGINT, SIGHUP or service.stop. Runs on the ReactPHP loop;
  * writes to clients are buffered, so a client that does not read holds up nobody.
  */
 final class SocketServer
@@ -29,6 +29,8 @@ final class SocketServer
     private readonly LoopInterface $loop;
 
     private readonly Service $service;
+
+    private bool $stopped = false;
 
     public function __construct(private readonly ServiceDefinition $definition, ?LoopInterface $loop = null)
     {
@@ -54,7 +56,11 @@ final class SocketServer
     public function run(): void
     {
         $this->start();
-        $this->loop->run();
+        // A stop that came before the loop ran (a signal right after the socket appeared) already happened: the loop's
+        // own stop() does not carry over to a later run(), so it must not start then.
+        if (! $this->stopped) {
+            $this->loop->run();
+        }
     }
 
     public function start(): void
@@ -78,27 +84,35 @@ final class SocketServer
             @unlink($path);
         }
 
+        // The stop signals are handled before the socket exists, so a client never finds a socket whose service a
+        // signal would still kill without its stopping hook.
+        $this->service->onStop(fn () => $this->stop());
+        if (function_exists('pcntl_signal')) {
+            foreach ([SIGTERM, SIGINT, SIGHUP] as $signal) {
+                $this->loop->addSignal($signal, fn () => $this->service->stop());
+            }
+        }
+
         $umask = umask(0077);
         try {
             $this->socket = new UnixServer($path, $this->loop);
         } finally {
             umask($umask);
         }
+        if ($this->stopped) {
+            $this->stop();
+
+            return;
+        }
 
         $this->socket->on('connection', fn (ConnectionInterface $connection) => $this->accept($connection));
-        $this->service->onStop(fn () => $this->stop());
-
-        if (function_exists('pcntl_signal')) {
-            foreach ([SIGTERM, SIGINT] as $signal) {
-                $this->loop->addSignal($signal, fn () => $this->service->stop());
-            }
-        }
 
         $this->service->start();
     }
 
     public function stop(): void
     {
+        $this->stopped = true;
         $this->socket?->close();
         $this->socket = null;
         $path = $this->definition->socketPath();

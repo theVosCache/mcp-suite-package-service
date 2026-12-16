@@ -5,6 +5,14 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16
+
+### Fixed
+- A service now stops on SIGHUP too, like SIGTERM and SIGINT: the definition's `stopping()` hook runs and the socket
+  is removed.
+- A stop signal that came right after the socket was made and before the loop ran left the service running until its
+  next timer; the service now ends then. The stop signals are handled before the socket exists.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added
@@ -16,5 +24,6 @@ versions follow [semantic versioning](https://semver.org/).
 - `LaunchAgent` and the `serve`, `stop`, `service:install`, `service:uninstall` commands.
 - `InProcessClient` and `ManualTimers` for tests.
 
-[Unreleased]: https://github.com/theVosCache/mcp-suite-package-service/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/theVosCache/mcp-suite-package-service/compare/0.1.1...HEAD
+[0.1.1]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.1
 [0.1.0]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.0

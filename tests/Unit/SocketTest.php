@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use React\EventLoop\StreamSelectLoop;
 use Symfony\Component\Process\Process;
+use Tests\Fixtures\DemoService;
 use TheVosCache\McpSuite\Service\Client\DetachedCommand;
 use TheVosCache\McpSuite\Service\Client\ServiceClient;
+use TheVosCache\McpSuite\Service\Server\Service;
 use TheVosCache\McpSuite\Service\Server\ServiceError;
+use TheVosCache\McpSuite\Service\Server\SocketServer;
 
 /**
  * Starts the demo service in its own process and waits for its socket.
@@ -178,15 +182,20 @@ it('says plainly that the service is not running when it may not start it', func
         ->toThrow(RuntimeException::class, 'The demo service is not running');
 });
 
-it('removes its socket when it is stopped with SIGTERM', function () {
+it('runs the stopping hook and removes its socket when it gets a stop signal', function (int $signal) {
     $home = temporaryFolder();
     $process = startDemo($home);
 
-    $process->signal(SIGTERM);
+    $process->signal($signal);
     $process->wait();
 
-    expect(file_exists($home.'/demo.sock'))->toBeFalse();
-});
+    expect(file_exists($home.'/demo.sock'))->toBeFalse()
+        ->and(file_exists($home.'/stopped'))->toBeTrue();
+})->with([
+    'SIGTERM' => [SIGTERM],
+    'SIGINT' => [SIGINT],
+    'SIGHUP' => [SIGHUP],
+]);
 
 it('stops on service.stop', function () {
     $home = temporaryFolder();
@@ -210,4 +219,29 @@ it('hands a connection\'s socket to a handler after the answer', function () {
     expect($answer)->toBe(['taking' => true])
         ->and($line)->toBe("taken over\n")
         ->and(demoClient($home)->call('status')['clients'])->toBe(1);
+});
+
+it('does not run its loop when it was stopped before the loop started', function () {
+    // A stop signal can come right after the socket appears and before the loop runs: the service must end then too.
+    $home = temporaryFolder();
+    require_once __DIR__.'/../Fixtures/DemoService.php';
+    $definition = new class($home) extends DemoService
+    {
+        public function boot(Service $service): void
+        {
+            $service->stop();
+        }
+    };
+    $loop = new StreamSelectLoop;
+    $hung = false;
+    $loop->addTimer(2, function () use ($loop, &$hung) {
+        $hung = true;
+        $loop->stop();
+    });
+
+    (new SocketServer($definition, $loop))->run();
+
+    expect($hung)->toBeFalse()
+        ->and(file_exists($home.'/demo.sock'))->toBeFalse()
+        ->and(file_exists($home.'/stopped'))->toBeTrue();
 });
