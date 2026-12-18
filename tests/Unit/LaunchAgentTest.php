@@ -55,3 +55,14 @@ it('uninstalls: unloads it and removes the plist', function () {
         ->and($launchctl->calls)->toBe([['bootout', 'gui/501/nl.thevoscache.demo']])
         ->and(agent($folder)->isInstalled())->toBeFalse();
 });
+
+it('runs a PHP script that starts itself (a PHAR) with php, since launchd has no php on its PATH', function () {
+    $folder = temporaryFolder();
+    file_put_contents($folder.'/tool', "#!/usr/bin/env php\n<?php\n");
+    file_put_contents($folder.'/binary', "\x7fELF");
+
+    expect(LaunchAgent::program([$folder.'/tool', 'serve'], '/opt/php'))->toBe(['/opt/php', $folder.'/tool', 'serve'])
+        ->and(LaunchAgent::program([$folder.'/binary', 'serve'], '/opt/php'))->toBe([$folder.'/binary', 'serve'])
+        ->and(LaunchAgent::program(['/opt/php', $folder.'/tool', 'serve'], '/opt/php'))->toBe(['/opt/php', $folder.'/tool', 'serve'])
+        ->and(LaunchAgent::program(['/no/such/file', 'serve'], '/opt/php'))->toBe(['/no/such/file', 'serve']);
+});

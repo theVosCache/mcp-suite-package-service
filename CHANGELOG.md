@@ -5,6 +5,15 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-19
+
+### Fixed
+- `service:install` from a built PHAR wrote an agent that never started: launchd's PATH has no `php`, so the PHAR's
+  `#!/usr/bin/env php` failed (exit 127) and launchd restarted it in a loop. The agent now runs a PHP script that
+  starts itself with the PHP that installed it in front (`LaunchAgent::program()`).
+- The agent gets the PATH of the shell that installed it (unless the tool sets `PATH` in `serviceEnvironment()`), so
+  what the service starts finds the user's tools.
+
 ## [0.1.2] - 2026-12-16
 
 ### Fixed

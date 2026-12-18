@@ -24,6 +24,32 @@ final readonly class LaunchAgent
         public string $agentsFolder,
     ) {}
 
+    /**
+     * The command launchd can run. launchd gives an agent only /usr/bin:/bin:/usr/sbin:/sbin as PATH, where macOS has
+     * no php, so a PHP script that starts itself (a PHAR's `#!/usr/bin/env php`) is run with $php in front.
+     *
+     * @param  list<string>  $command
+     * @return list<string>
+     */
+    public static function program(array $command, string $php = PHP_BINARY): array
+    {
+        $first = $command[0] ?? '';
+        if ($first === '' || $first === $php || ! is_file($first)) {
+            return $command;
+        }
+
+        $handle = @fopen($first, 'rb');
+        $line = $handle === false ? false : fgets($handle, 256);
+        if ($handle !== false) {
+            fclose($handle);
+        }
+
+        $isPhpScript = str_ends_with(strtolower($first), '.phar')
+            || (is_string($line) && str_starts_with($line, '#!') && str_contains($line, 'php'));
+
+        return $isPhpScript ? [$php, ...$command] : $command;
+    }
+
     public function plistPath(): string
     {
         return rtrim($this->agentsFolder, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$this->label.'.plist';

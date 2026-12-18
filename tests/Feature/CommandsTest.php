@@ -57,6 +57,7 @@ it('installs and uninstalls the launchd agent', function () {
 
     $plist = (string) file_get_contents($this->home.'/LaunchAgents/nl.thevoscache.demo.plist');
     expect($plist)->toContain('<string>serve</string>')
+        ->and($plist)->toContain('<key>PATH</key>')
         ->and($launchctl->calls[1][0])->toBe('bootstrap');
 
     $this->artisan('service:uninstall')->assertSuccessful();

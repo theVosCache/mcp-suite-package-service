@@ -26,10 +26,18 @@ abstract class ServiceCommand extends Command
 
     protected function launchAgent(ServiceDefinition $definition): LaunchAgent
     {
+        // launchd's PATH has no php and none of the user's tools; the service and what it starts get the PATH of the
+        // shell that installed the agent, unless the tool sets one.
+        $environment = $definition->serviceEnvironment();
+        $path = getenv('PATH');
+        if (! isset($environment['PATH']) && is_string($path) && $path !== '') {
+            $environment['PATH'] = $path;
+        }
+
         return new LaunchAgent(
             $definition->launchAgentLabel(),
-            $definition->serveCommand(),
-            $definition->serviceEnvironment(),
+            LaunchAgent::program($definition->serveCommand()),
+            $environment,
             $definition->logPath(),
             (string) $this->laravel->make('mcp-suite-service.agents_folder'),
         );
