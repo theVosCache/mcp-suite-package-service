@@ -11,7 +11,7 @@ use RuntimeException;
  */
 final class StopCommand extends ServiceCommand
 {
-    protected $signature = 'stop';
+    protected $signature = 'serve:stop';
 
     protected $description = 'Stop the running service';
 

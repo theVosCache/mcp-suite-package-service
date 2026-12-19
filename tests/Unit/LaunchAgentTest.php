@@ -9,7 +9,7 @@ function agent(string $folder): LaunchAgent
 {
     return new LaunchAgent(
         label: 'nl.thevoscache.demo',
-        program: ['/usr/local/bin/demo', 'serve'],
+        program: ['/usr/local/bin/demo', 'serve:start'],
         environment: ['DEMO_HOME' => '/Users/me/.demo & co'],
         logPath: '/Users/me/.demo/serve.log',
         agentsFolder: $folder,
@@ -20,7 +20,7 @@ it('writes a plist that keeps the service running', function () {
     $plist = agent('/x')->plist();
 
     expect($plist)->toContain('<string>nl.thevoscache.demo</string>')
-        ->and($plist)->toContain("<string>/usr/local/bin/demo</string>\n        <string>serve</string>")
+        ->and($plist)->toContain("<string>/usr/local/bin/demo</string>\n        <string>serve:start</string>")
         ->and($plist)->toContain('<key>KeepAlive</key>')
         ->and($plist)->toContain('<key>RunAtLoad</key>')
         ->and($plist)->toContain('<key>DEMO_HOME</key>')
@@ -61,8 +61,8 @@ it('runs a PHP script that starts itself (a PHAR) with php, since launchd has no
     file_put_contents($folder.'/tool', "#!/usr/bin/env php\n<?php\n");
     file_put_contents($folder.'/binary', "\x7fELF");
 
-    expect(LaunchAgent::program([$folder.'/tool', 'serve'], '/opt/php'))->toBe(['/opt/php', $folder.'/tool', 'serve'])
-        ->and(LaunchAgent::program([$folder.'/binary', 'serve'], '/opt/php'))->toBe([$folder.'/binary', 'serve'])
-        ->and(LaunchAgent::program(['/opt/php', $folder.'/tool', 'serve'], '/opt/php'))->toBe(['/opt/php', $folder.'/tool', 'serve'])
-        ->and(LaunchAgent::program(['/no/such/file', 'serve'], '/opt/php'))->toBe(['/no/such/file', 'serve']);
+    expect(LaunchAgent::program([$folder.'/tool', 'serve:start'], '/opt/php'))->toBe(['/opt/php', $folder.'/tool', 'serve:start'])
+        ->and(LaunchAgent::program([$folder.'/binary', 'serve:start'], '/opt/php'))->toBe([$folder.'/binary', 'serve:start'])
+        ->and(LaunchAgent::program(['/opt/php', $folder.'/tool', 'serve:start'], '/opt/php'))->toBe(['/opt/php', $folder.'/tool', 'serve:start'])
+        ->and(LaunchAgent::program(['/no/such/file', 'serve:start'], '/opt/php'))->toBe(['/no/such/file', 'serve:start']);
 });

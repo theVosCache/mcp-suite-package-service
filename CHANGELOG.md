@@ -5,6 +5,14 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+### Changed (breaking)
+- The commands are grouped, as the suite decided (`docs/plan/command_names.md`): `serve` is now `serve:start` and
+  `stop` is now `serve:stop`. `ServiceDefinition::serveCommand()`, which launchd and a client's detached start run,
+  runs `serve:start`. A tool that moves to 0.2.0 reinstalls its launchd agent (`service:install`) so the agent runs
+  the new name; a client starting the service runs the new name by itself.
+
 ## [0.1.3] - 2026-12-19
 
 ### Fixed
@@ -40,7 +48,9 @@ versions follow [semantic versioning](https://semver.org/).
 - `LaunchAgent` and the `serve`, `stop`, `service:install`, `service:uninstall` commands.
 - `InProcessClient` and `ManualTimers` for tests.
 
-[Unreleased]: https://github.com/theVosCache/mcp-suite-package-service/compare/0.1.2...HEAD
+[Unreleased]: https://github.com/theVosCache/mcp-suite-package-service/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.2.0
+[0.1.3]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.3
 [0.1.2]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.2
 [0.1.1]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.1
 [0.1.0]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.0

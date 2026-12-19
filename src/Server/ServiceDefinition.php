@@ -85,7 +85,7 @@ abstract class ServiceDefinition
 
     /**
      * The command that runs the service in the foreground: the built PHAR, or php with the checkout's entry script,
-     * with `serve`. launchd and the detached start run it.
+     * with `serve:start`. launchd and the detached start run it.
      *
      * @return list<string>
      */
@@ -93,12 +93,12 @@ abstract class ServiceDefinition
     {
         $phar = \Phar::running(false);
         if ($phar !== '') {
-            return [$phar, 'serve'];
+            return [$phar, 'serve:start'];
         }
 
         $script = realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) ?: (string) ($_SERVER['SCRIPT_FILENAME'] ?? '');
 
-        return [PHP_BINARY, $script, 'serve'];
+        return [PHP_BINARY, $script, 'serve:start'];
     }
 
     /**

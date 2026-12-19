@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Artisan;
 use React\EventLoop\Loop;
 use Symfony\Component\Process\Process;
 use Tests\Fixtures\DemoService;
 use Tests\Support\FakeLaunchctl;
+use TheVosCache\McpSuite\Service\Commands\ServeCommand;
+use TheVosCache\McpSuite\Service\Commands\StopCommand;
 use TheVosCache\McpSuite\Service\Launchd\Launchctl;
 use TheVosCache\McpSuite\Service\Server\Service;
 use TheVosCache\McpSuite\Service\Server\ServiceDefinition;
@@ -15,7 +18,7 @@ beforeEach(function () {
 });
 
 it('says plainly when the tool binds no ServiceDefinition', function () {
-    $this->artisan('stop')->expectsOutputToContain('binds no ServiceDefinition')->assertFailed();
+    $this->artisan('serve:stop')->expectsOutputToContain('binds no ServiceDefinition')->assertFailed();
 });
 
 it('stops a running service, and says so when none runs', function () {
@@ -27,10 +30,10 @@ it('stops a running service, and says so when none runs', function () {
     }
     app()->instance(ServiceDefinition::class, new DemoService($this->home));
 
-    $this->artisan('stop')->expectsOutputToContain('Stopped the demo service')->assertSuccessful();
+    $this->artisan('serve:stop')->expectsOutputToContain('Stopped the demo service')->assertSuccessful();
     $process->wait();
 
-    $this->artisan('stop')->expectsOutputToContain('The demo service is not running')->assertSuccessful();
+    $this->artisan('serve:stop')->expectsOutputToContain('The demo service is not running')->assertSuccessful();
 });
 
 it('refuses to serve a second service for the same home', function () {
@@ -42,7 +45,7 @@ it('refuses to serve a second service for the same home', function () {
     }
     app()->instance(ServiceDefinition::class, new DemoService($this->home));
 
-    $this->artisan('serve')->expectsOutputToContain('already runs')->assertFailed();
+    $this->artisan('serve:start')->expectsOutputToContain('already runs')->assertFailed();
 
     $process->stop(1);
 });
@@ -56,7 +59,7 @@ it('installs and uninstalls the launchd agent', function () {
     $this->artisan('service:install')->expectsOutputToContain('nl.thevoscache.demo')->assertSuccessful();
 
     $plist = (string) file_get_contents($this->home.'/LaunchAgents/nl.thevoscache.demo.plist');
-    expect($plist)->toContain('<string>serve</string>')
+    expect($plist)->toContain('<string>serve:start</string>')
         ->and($plist)->toContain('<key>PATH</key>')
         ->and($launchctl->calls[1][0])->toBe('bootstrap');
 
@@ -81,9 +84,26 @@ it('serve ends when the service was stopped before its loop ran', function () {
         Loop::get()->stop();
     });
 
-    $this->artisan('serve')->assertSuccessful();
+    $this->artisan('serve:start')->assertSuccessful();
     Loop::get()->cancelTimer($guard);
 
     expect($hung)->toBeFalse()
         ->and(file_exists($this->home.'/demo.sock'))->toBeFalse();
+});
+
+it('registers the grouped serve:start and serve:stop, not serve or stop', function () {
+    $commands = Artisan::all();
+
+    expect($commands['serve:start'] ?? null)->toBeInstanceOf(ServeCommand::class)
+        ->and($commands['serve:stop'] ?? null)->toBeInstanceOf(StopCommand::class)
+        ->and($commands)->toHaveKeys(['service:install', 'service:uninstall'])
+        // The test app is Laravel itself, which has a `serve` of its own: it must not be the package's.
+        ->and($commands['serve'] ?? null)->not->toBeInstanceOf(ServeCommand::class)
+        ->and($commands)->not->toHaveKey('stop');
+});
+
+it('starts the service with serve:start', function () {
+    $command = (new DemoService($this->home))->serveCommand();
+
+    expect(end($command))->toBe('serve:start');
 });

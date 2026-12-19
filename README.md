@@ -15,7 +15,7 @@ client kinds and methods. Part of the mcp-suite workspace (`theVosCache/mcp-suit
 | Timers | `Server\Timers`, `LoopTimers`, `ManualTimers` | The loop's timers, or timers a test runs by hand. |
 | Client | `Client\ServiceClient`, `Client\DetachedCommand` | Blocking: hello, call with a timeout, events, start the service when missing, reconnect and a resume hook. |
 | launchd | `Launchd\LaunchAgent`, `Launchctl` | The user agent with RunAtLoad and KeepAlive. |
-| Laravel | `ServiceServiceProvider`, `serve`, `stop`, `service:install`, `service:uninstall` | The only part that uses Laravel. |
+| Laravel | `ServiceServiceProvider`, `serve:start`, `serve:stop`, `service:install`, `service:uninstall` | The only part that uses Laravel. |
 | Testing | `Testing\InProcessClient` | A client of a `Service` in the same process. |
 
 ## Use it in a tool
@@ -34,7 +34,7 @@ final class GatewayService extends ServiceDefinition
 
 Bind it in the tool's service provider (`$this->app->singleton(ServiceDefinition::class, GatewayService::class)`)
 and list `TheVosCache\McpSuite\Service\ServiceServiceProvider::class` in `config/app.php` (Laravel Zero does not
-discover package providers); the package registers `serve`, `stop`, `service:install` and `service:uninstall`. A client:
+discover package providers); the package registers `serve:start`, `serve:stop`, `service:install` and `service:uninstall`. A client:
 `$definition->client(['client' => 'cli', 'name' => 'status'])->call('status')`.
 
 ## Fit for aibus (checked against `ai-bus-mcp/docs/api/v1.md`)
@@ -54,7 +54,7 @@ aibus moves to this package later. Every method of its API v1 has a place:
 | `message.list`, `message.get`, `message.post`, `message.reply`, `message.close`, `history`, `prune` | handlers; `not_standard` and its `problems` as `new ServiceError('not_standard', $message, ['problems' => [...]])` (a tool's own code with data) |
 | events `message.posted`, `session.*`, `watch.*`, `bus.changed`, `remote.*` | `Service::emit()` |
 | the every-minute watching rules, remote sync, daily prune | `Timers::every()` in `ServiceDefinition::boot()` |
-| `serve:start` / `service:install` | `serve` / `service:install` (a tool may register them under its old names) |
+| `serve:start`, `serve:stop` / `service:install` | the same names (since 0.2.0) |
 
 ## Develop
 

@@ -12,7 +12,7 @@ use TheVosCache\McpSuite\Service\Server\SocketServer;
  */
 final class ServeCommand extends ServiceCommand
 {
-    protected $signature = 'serve';
+    protected $signature = 'serve:start';
 
     protected $description = 'Run the service in the foreground';
 
