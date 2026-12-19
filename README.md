@@ -4,7 +4,7 @@
 tool's data and listens on a Unix socket; every client of the tool (its MCP processes, CLI commands, a TUI, a web
 app) talks to it with one API standard ([docs/standard.md](docs/standard.md)). Each tool extends it with its own
 client kinds and methods. Part of the mcp-suite workspace (`theVosCache/mcp-suite-workspace`, plan in its
-`docs/plan/packages.md`).
+`docs/packages/plan/packages.md`).
 
 | Part | Class | What |
 |---|---|---|

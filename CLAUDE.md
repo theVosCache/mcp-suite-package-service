@@ -2,8 +2,8 @@
 
 ## What this is
 `thevoscache/mcp-suite-service`, the service package of the mcp-suite (`../../`, the workspace repository
-`theVosCache/mcp-suite-workspace`). Its plan is `../../docs/plan/packages.md` and its build plan
-`../../docs/build_plan/packages/phase-2-service.md`. The suite's rules are in `../../docs/code_standards.md`.
+`theVosCache/mcp-suite-workspace`). Its plan is `../../docs/packages/plan/packages.md` and its build plan
+`../../docs/packages/build_plan/packages/phase-2-service.md`. The suite's rules are in `../../docs/code_standards.md`.
 
 ## Working rules (from the user)
 - Commit and push only when asked. Conventional Commit messages.
