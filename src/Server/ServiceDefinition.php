@@ -17,7 +17,10 @@ abstract class ServiceDefinition
     /** The tool's name, for messages ("The demo service could not ..."). */
     abstract public function name(): string;
 
-    /** The Unix socket, in the tool's home. Under about 100 bytes. */
+    /**
+     * The Unix socket, under about 100 bytes. A tool gives socketIn($home, '<tool>.sock'): `<home>/run/` as a PHAR
+     * and in tests, `~/.dev/<name>/` in the dev build (`APP_ENV=local`).
+     */
     abstract public function socketPath(): string;
 
     /** The version of the tool's API; a client's hello must name it. */
@@ -38,6 +41,14 @@ abstract class ServiceDefinition
      * @return list<Handler>
      */
     abstract public function handlers(): array;
+
+    /**
+     * Where the socket file goes for a home (see SocketPath).
+     */
+    protected function socketIn(string $home, string $file): string
+    {
+        return SocketPath::current($this->name(), $home, $file);
+    }
 
     /** The lock file that keeps one service per home. */
     public function lockPath(): string

@@ -10,6 +10,7 @@ client kinds and methods. Part of the mcp-suite workspace (`theVosCache/mcp-suit
 |---|---|---|
 | Extension point | `Server\ServiceDefinition` | What a tool tells the package: socket, API version, client kinds and their methods, error codes, handlers, status fields, boot/stop hooks, launchd and start defaults. |
 | Methods | `Server\Handler`, `Server\Call`, `Server\ServiceError`, `Server\Deferred` | A tool's methods in handler classes; errors with a code; answers that come later. |
+| Socket path | `Server\SocketPath` | Where the socket goes (`socketIn()`): `<home>/run/` as a PHAR and in tests; `~/.dev/<tool>/` in the dev build (`APP_ENV=local`), with `<file>-<hash>.sock` in a git worktree. |
 | Core | `Server\Service` | The standard without a socket: hello, the client-kind check, base methods, events (with a filter), long-polls, handing a connection over. |
 | Socket | `Server\SocketServer` | ReactPHP; the lock, umask 0077, the path check, signals; buffered writes so a slow client holds up nobody. |
 | Timers | `Server\Timers`, `LoopTimers`, `ManualTimers` | The loop's timers, or timers a test runs by hand. |
@@ -24,7 +25,7 @@ client kinds and methods. Part of the mcp-suite workspace (`theVosCache/mcp-suit
 final class GatewayService extends ServiceDefinition
 {
     public function name(): string { return 'mcp-suite'; }
-    public function socketPath(): string { return $this->home.'/run/gateway.sock'; }
+    public function socketPath(): string { return $this->socketIn($this->home, 'gateway.sock'); }
     public function apiVersion(): int { return 1; }
     public function version(): string { return (string) config('app.version'); }
     public function clientKinds(): array { return ['cli' => ['*'], 'worker' => ['token.get', 'cache.tools']]; }

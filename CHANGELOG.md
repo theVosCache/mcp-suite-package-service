@@ -5,6 +5,14 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+### Added
+- `ServiceDefinition::socketIn($home, $file)` and `SocketPath`, as the suite decided (`docs/plan/socket_paths.md`):
+  in the dev build (`APP_ENV=local`) the socket goes in `~/.dev/<tool>/`, so a deep checkout stays under the socket
+  path limit, and a git worktree gets its own `<file>-<hash>.sock` there; as a PHAR and in tests it stays in
+  `<home>/run/`. A tool opts in by building its `socketPath()` with `socketIn()`.
+
 ## [0.2.0] - 2026-12-19
 
 ### Changed (breaking)
@@ -48,7 +56,8 @@ versions follow [semantic versioning](https://semver.org/).
 - `LaunchAgent` and the `serve`, `stop`, `service:install`, `service:uninstall` commands.
 - `InProcessClient` and `ManualTimers` for tests.
 
-[Unreleased]: https://github.com/theVosCache/mcp-suite-package-service/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/theVosCache/mcp-suite-package-service/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.3.0
 [0.2.0]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.2.0
 [0.1.3]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.3
 [0.1.2]: https://github.com/theVosCache/mcp-suite-package-service/releases/tag/0.1.2
