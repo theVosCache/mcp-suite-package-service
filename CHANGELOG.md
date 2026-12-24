@@ -5,6 +5,8 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-24
+
 ### Fixed
 - A service that a client started (`DetachedCommand`) no longer stops when the terminal of that client closes, or at
   Ctrl+C there: it gets a session of its own.
