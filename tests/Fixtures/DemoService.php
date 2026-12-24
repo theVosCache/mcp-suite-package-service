@@ -218,7 +218,7 @@ final class DemoCodes implements Handler
 
     private function clear(Call $call): array
     {
-        $this->demo->codes->require($call->connection);
+        $this->demo->codes->require($call->connection, $call->service);
         $this->demo->notes = [];
 
         return ['notes' => []];

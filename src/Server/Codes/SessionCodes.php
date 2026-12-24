@@ -17,7 +17,8 @@ use TheVosCache\McpSuite\Service\Server\ServiceError;
  * hash, in memory only. Wrong codes are limited per connection and for the whole service.
  *
  * What a code is for (its target) and the reasons for ending it are the tool's own. The tool calls forget() from its
- * definition's disconnected(), and adds ERROR_CODES to its errorCodes().
+ * definition's disconnected(), and adds ERROR_CODES to its errorCodes(). Should it miss a forget(), a code whose client is
+ * gone still gives nothing. An answer that comes later (a Deferred) needs a new require() before it is sent.
  */
 final class SessionCodes
 {
@@ -43,7 +44,7 @@ final class SessionCodes
     /** @var array<int, string> connection => why its code ended, until its next call is told */
     private array $ended = [];
 
-    /** @var array<int, int> connection => wrong codes in a row */
+    /** @var array<int, list<int>> connection => when it gave wrong codes, in the last minute */
     private array $wrong = [];
 
     /** @var array<int, int> connection => refused until */
@@ -60,6 +61,9 @@ final class SessionCodes
     /** @var Closure(): int */
     private readonly Closure $now;
 
+    /** @var Closure(): int seconds that only go forward, for the limits */
+    private readonly Closure $ticks;
+
     /** @var Closure(): string */
     private readonly Closure $generate;
 
@@ -67,12 +71,14 @@ final class SessionCodes
      * @param  string  $askFor  where the user finds the code, for messages ("ask the user for the code ...")
      * @param  (Closure(): int)|null  $now
      * @param  (Closure(): string)|null  $generate  makes a code in the XXX-YYY shape (tests give their own)
+     * @param  (Closure(): int)|null  $ticks
      */
-    public function __construct(private readonly string $askFor, ?Closure $now = null, ?Closure $generate = null)
+    public function __construct(private readonly string $askFor, ?Closure $now = null, ?Closure $generate = null, ?Closure $ticks = null)
     {
         $this->key = random_bytes(32);
         $this->now = $now ?? time(...);
         $this->generate = $generate ?? self::generate(...);
+        $this->ticks = $ticks ?? static fn (): int => hrtime()[0];
     }
 
     /**
@@ -80,6 +86,7 @@ final class SessionCodes
      */
     public function issue(Connection $owner, Service $service, string $target = '', string $reason = 'renewed'): string
     {
+        $this->mustBeHere($owner, $service);
         $this->end($owner, $reason, $service);
         do {
             $code = ($this->generate)();
@@ -121,22 +128,23 @@ final class SessionCodes
      */
     public function use(Connection $connection, string $given, Service $service): CodeSession
     {
-        $now = ($this->now)();
+        $this->mustBeHere($connection, $service);
+        $now = ($this->ticks)();
         $until = max($this->limitedUntil[$connection->id] ?? 0, $this->serviceLimitedUntil);
         if ($now < $until) {
             throw new ServiceError('code_limited', "Too many wrong codes: wait a minute, then {$this->askFor}.", ['retry_after_seconds' => $until - $now]);
         }
 
-        $code = $this->find($given);
+        $code = $this->find($given, $service);
         if ($code === null) {
             $this->countWrong($connection->id, $now, $service);
 
             throw new ServiceError('code_invalid', "That code is not valid (any more): {$this->askFor}.");
         }
 
-        unset($this->wrong[$connection->id]);
-        $this->leave($connection->id, null, $service);
+        $this->leave($connection->id, null, $service, 'switched');
         unset($this->ended[$connection->id]);
+        $now = ($this->now)();
         $session = new CodeSession($this->newId('session'), $connection->id, $connection->name ?? '', $code->id, $code->owner, $code->target, $now, $now);
         $this->sessions[$connection->id] = $session;
         $this->tell($code->owner, $service, 'code.used', ['session' => $session->id, 'client' => $session->client]);
@@ -145,12 +153,19 @@ final class SessionCodes
     }
 
     /**
-     * The code this client uses, for a method that needs one. Refused without a code; once a code ended, the first call
-     * says why.
+     * The code this client uses, for a method that needs one; with $target only a code for that. Refused without a code;
+     * once a code ended, the first call says why.
      */
-    public function require(Connection $connection): CodeSession
+    public function require(Connection $connection, Service $service, ?string $target = null): CodeSession
     {
         $session = $this->sessions[$connection->id] ?? null;
+        if ($session !== null && ! isset($service->connections()[$session->owner])) {
+            $this->endCode($session->owner, 'closed', $service);
+            $session = null;
+        }
+        if ($session !== null && $target !== null && $session->target !== $target) {
+            throw new ServiceError('code_needed', "This needs another code: {$this->askFor}.");
+        }
         if ($session !== null) {
             $session->lastCall = ($this->now)();
 
@@ -203,7 +218,7 @@ final class SessionCodes
     public function forget(Connection $connection, Service $service, string $reason = 'closed'): void
     {
         $this->endCode($connection->id, $reason, $service);
-        $this->leave($connection->id, null, $service);
+        $this->leave($connection->id, null, $service, 'closed');
         unset($this->ended[$connection->id], $this->wrong[$connection->id], $this->limitedUntil[$connection->id]);
     }
 
@@ -225,12 +240,12 @@ final class SessionCodes
         return hash_hmac('sha256', strtoupper(str_replace(['-', ' '], '', trim($code))), $this->key);
     }
 
-    private function find(string $given): ?SessionCode
+    private function find(string $given, Service $service): ?SessionCode
     {
         $hash = $this->hash($given);
         $found = null;
         foreach ($this->codes as $code) {
-            if (hash_equals($code->hash, $hash)) {
+            if (hash_equals($code->hash, $hash) && isset($service->connections()[$code->owner])) {
                 $found = $code;
             }
         }
@@ -254,9 +269,20 @@ final class SessionCodes
     }
 
     /**
-     * @param  string|null  $reason  told to the client at its next call; null when there is nobody to tell
+     * A client that went away gets no code and no rights: nothing would ever end them.
      */
-    private function leave(int $connection, ?string $reason, Service $service): void
+    private function mustBeHere(Connection $connection, Service $service): void
+    {
+        if (($service->connections()[$connection->id] ?? null) !== $connection) {
+            throw ServiceError::refused('That client is not connected any more.');
+        }
+    }
+
+    /**
+     * @param  string|null  $reason  told to the client at its next call; null when there is nobody to tell
+     * @param  string  $why  told to the client that shows the code, when $reason is null
+     */
+    private function leave(int $connection, ?string $reason, Service $service, string $why = 'closed'): void
     {
         $session = $this->sessions[$connection] ?? null;
         if ($session === null) {
@@ -266,18 +292,20 @@ final class SessionCodes
         if ($reason !== null) {
             $this->ended[$connection] = $reason;
         }
-        $this->tell($session->owner, $service, 'code.left', ['session' => $session->id, 'client' => $session->client]);
+        $this->tell($session->owner, $service, 'code.left', ['session' => $session->id, 'client' => $session->client, 'reason' => $reason ?? $why]);
     }
 
     private function countWrong(int $connection, int $now, Service $service): void
     {
-        $this->wrong[$connection] = ($this->wrong[$connection] ?? 0) + 1;
-        if ($this->wrong[$connection] >= self::WRONG_PER_CONNECTION) {
+        $recent = fn (array $times): array => [...array_values(array_filter($times, fn (int $time): bool => $now - $time < self::LIMIT_SECONDS)), $now];
+
+        $this->wrong[$connection] = $recent($this->wrong[$connection] ?? []);
+        if (count($this->wrong[$connection]) >= self::WRONG_PER_CONNECTION) {
             $this->limitedUntil[$connection] = $now + self::LIMIT_SECONDS;
-            $this->wrong[$connection] = 0;
+            $this->wrong[$connection] = [];
         }
 
-        $this->wrongTimes = [...array_values(array_filter($this->wrongTimes, fn (int $time): bool => $now - $time < self::LIMIT_SECONDS)), $now];
+        $this->wrongTimes = $recent($this->wrongTimes);
         if (count($this->wrongTimes) >= self::WRONG_PER_SERVICE) {
             $this->serviceLimitedUntil = $now + self::LIMIT_SECONDS;
             $this->wrongTimes = [];

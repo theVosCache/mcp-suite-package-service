@@ -14,7 +14,7 @@ beforeEach(function () {
     $this->service = new Service(new DemoService('/tmp/demo-unused'), new ManualTimers);
     $this->clock = 1_000;
     $this->events = [];
-    $this->codes = new SessionCodes('ask the user', fn (): int => $this->clock);
+    $this->codes = new SessionCodes('ask the user', fn (): int => $this->clock, ticks: fn (): int => $this->clock);
     $this->connect = function (string $name = 'ai', bool $listens = false): Connection {
         $connection = $this->service->connect(function (array $message) use ($name): void {
             $this->events[] = [$name, $message['event'], $message['data']];
@@ -44,7 +44,7 @@ it('gives rights to a client that uses the code', function () {
 
     expect($code)->toMatch('/^[A-HJKMNP-Z2-9]{3}-[A-HJKMNP-Z2-9]{3}$/')
         ->and($session->target)->toBe('numbers')
-        ->and($this->codes->require($this->ai))->toBe($session)
+        ->and($this->codes->require($this->ai, $this->service))->toBe($session)
         ->and($this->codes->sessions($this->owner))->toBe([$session]);
 });
 
@@ -59,7 +59,7 @@ it('takes a code in lower case, with spaces and without the dash', function (Clo
 ]);
 
 it('asks for a code when there is none', function () {
-    expect(($this->error)(fn () => $this->codes->require($this->ai)))
+    expect(($this->error)(fn () => $this->codes->require($this->ai, $this->service)))
         ->toBe(['code' => 'code_needed', 'message' => 'This needs a code: ask the user.']);
 });
 
@@ -68,8 +68,8 @@ it('ends a code and tells its sessions why, once', function (Closure $end, strin
     $this->codes->use($this->ai, $code, $this->service);
     $end->call($this);
 
-    expect(($this->error)(fn () => $this->codes->require($this->ai)))->toMatchArray(['code' => 'code_ended', 'reason' => $reason])
-        ->and(($this->error)(fn () => $this->codes->require($this->ai))['code'])->toBe('code_needed')
+    expect(($this->error)(fn () => $this->codes->require($this->ai, $this->service)))->toMatchArray(['code' => 'code_ended', 'reason' => $reason])
+        ->and(($this->error)(fn () => $this->codes->require($this->ai, $this->service))['code'])->toBe('code_needed')
         ->and(($this->error)(fn () => $this->codes->use($this->ai, $code, $this->service))['code'])->toBe('code_invalid');
 })->with([
     'renewed' => [function () {
@@ -103,8 +103,8 @@ it('drops one session and keeps the code for the others', function () {
     $kept = $this->codes->use($other, $code, $this->service);
     $this->codes->drop($this->owner, $dropped->id, $this->service);
 
-    expect(($this->error)(fn () => $this->codes->require($this->ai)))->toMatchArray(['code' => 'code_ended', 'reason' => 'dropped'])
-        ->and($this->codes->require($other))->toBe($kept)
+    expect(($this->error)(fn () => $this->codes->require($this->ai, $this->service)))->toMatchArray(['code' => 'code_ended', 'reason' => 'dropped'])
+        ->and($this->codes->require($other, $this->service))->toBe($kept)
         ->and(($this->error)(fn () => $this->codes->drop($this->owner, $dropped->id, $this->service))['code'])->toBe('not_found');
 });
 
@@ -114,7 +114,7 @@ it('lets a client drop only the sessions of its own code', function () {
     $this->codes->issue($stranger, $this->service);
 
     expect(($this->error)(fn () => $this->codes->drop($stranger, $session->id, $this->service))['code'])->toBe('not_found')
-        ->and($this->codes->require($this->ai))->toBe($session);
+        ->and($this->codes->require($this->ai, $this->service))->toBe($session);
 });
 
 it('never gives the same code twice', function () {
@@ -148,6 +148,9 @@ it('refuses everyone for a minute after thirty wrong codes, and warns the client
 
     expect(($this->error)(fn () => $this->codes->use($this->ai, $code, $this->service))['code'])->toBe('code_limited')
         ->and($this->events)->toBe([['tui', 'code.limited', ['retry_after_seconds' => 60]]]);
+
+    $this->clock += 60;
+    expect($this->codes->use($this->ai, $code, $this->service)->client)->toBe('ai');
 });
 
 it('tells only the client that shows the code, and never the code', function () {
@@ -160,8 +163,95 @@ it('tells only the client that shows the code, and never the code', function () 
         ->and(array_unique(array_column($this->events, 0)))->toBe(['tui'])
         ->and(json_encode($this->events))->not->toContain($code)
         ->and(json_encode($this->events))->not->toContain(str_replace('-', '', $code))
-        ->and(print_r($this->codes, true))->not->toContain($code)
         ->and($listener->id)->not->toBe($this->owner->id);
+});
+
+it('keeps no code in memory, with or without its dash', function () {
+    $code = $this->codes->issue($this->owner, $this->service);
+    $this->codes->use($this->ai, $code, $this->service);
+    $kept = print_r($this->codes, true);
+
+    expect($kept)->toContain('[hash]')
+        ->not->toContain($code)
+        ->not->toContain(str_replace('-', '', $code))
+        ->not->toContain(hash('sha256', str_replace('-', '', $code)));
+});
+
+it('gives nothing to or through a client that went away, also when the tool forgot to say so', function () {
+    // The tool's disconnected() works on its own codes; nobody calls forget() for these.
+    $code = $this->codes->issue($this->owner, $this->service);
+    $this->codes->use($this->ai, $code, $this->service);
+    $late = ($this->connect)('late');
+    $this->service->disconnect($this->owner);
+
+    expect(($this->error)(fn () => $this->codes->use($late, $code, $this->service))['code'])->toBe('code_invalid')
+        ->and(($this->error)(fn () => $this->codes->require($this->ai, $this->service)))->toMatchArray(['code' => 'code_ended', 'reason' => 'closed'])
+        ->and(($this->error)(fn () => $this->codes->issue($this->owner, $this->service))['code'])->toBe('refused');
+
+    $code = $this->codes->issue($late, $this->service);
+    $this->service->disconnect($this->ai);
+    expect(($this->error)(fn () => $this->codes->use($this->ai, $code, $this->service))['code'])->toBe('refused')
+        ->and($this->codes->sessions($late))->toBe([]);
+});
+
+it('takes the rights of a client that went away', function () {
+    $this->codes->use($this->ai, $this->codes->issue($this->owner, $this->service), $this->service);
+    $this->codes->forget($this->ai, $this->service);
+
+    expect($this->codes->sessions($this->owner))->toBe([])
+        ->and($this->codes->sessionOf($this->ai))->toBeNull()
+        ->and($this->events[1])->toMatchArray([1 => 'code.left'])
+        ->and($this->events[1][2]['reason'])->toBe('closed');
+});
+
+it('leaves the old code when a client uses another, and tells its owner', function () {
+    $second = ($this->connect)('second tui');
+    $this->codes->use($this->ai, $this->codes->issue($this->owner, $this->service, 'numbers'), $this->service);
+    $this->codes->use($this->ai, $this->codes->issue($second, $this->service, 'letters'), $this->service);
+
+    expect($this->codes->sessions($this->owner))->toBe([])
+        ->and($this->codes->require($this->ai, $this->service)->target)->toBe('letters')
+        ->and($this->events[1][2]['reason'])->toBe('switched');
+});
+
+it('takes only a code for the target that is asked for', function () {
+    $this->codes->use($this->ai, $this->codes->issue($this->owner, $this->service, 'numbers'), $this->service);
+
+    expect($this->codes->require($this->ai, $this->service, 'numbers')->target)->toBe('numbers')
+        ->and(($this->error)(fn () => $this->codes->require($this->ai, $this->service, 'letters'))['code'])->toBe('code_needed');
+});
+
+it('forgets why the last code ended once a new one is used', function () {
+    $this->codes->use($this->ai, $this->codes->issue($this->owner, $this->service), $this->service);
+    $new = $this->codes->issue($this->owner, $this->service);
+    $this->codes->use($this->ai, $new, $this->service);
+    $this->codes->forget($this->ai, $this->service);
+
+    expect(($this->error)(fn () => $this->codes->require($this->ai, $this->service))['code'])->toBe('code_needed');
+});
+
+it('remembers when a session last did something', function () {
+    $session = $this->codes->use($this->ai, $this->codes->issue($this->owner, $this->service), $this->service);
+    $this->clock += 90;
+    $this->codes->require($this->ai, $this->service);
+
+    expect($session->describe())->toMatchArray(['since' => '1970-01-01T00:16:40Z', 'last_call' => '1970-01-01T00:18:10Z']);
+});
+
+it('counts wrong codes of the last minute only, and a good one does not start the count again', function () {
+    $code = $this->codes->issue($this->owner, $this->service);
+    $wrong = fn (): array => ($this->error)(fn () => $this->codes->use($this->ai, 'WRONG', $this->service));
+    foreach (range(1, 4) as $ignored) {
+        $wrong();
+    }
+    $this->clock += 60;
+    foreach (range(1, 4) as $ignored) {
+        expect($wrong()['code'])->toBe('code_invalid');
+    }
+    $this->codes->use($this->ai, $code, $this->service);
+    $wrong();
+
+    expect($wrong()['code'])->toBe('code_limited');
 });
 
 it('works through a service: its own methods, and the code ends with the connection', function () {
