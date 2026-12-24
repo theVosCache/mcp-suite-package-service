@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Tests\Fixtures;
 
 use TheVosCache\McpSuite\Service\Server\Call;
+use TheVosCache\McpSuite\Service\Server\Codes\CodeSession;
+use TheVosCache\McpSuite\Service\Server\Codes\SessionCodes;
+use TheVosCache\McpSuite\Service\Server\Connection;
 use TheVosCache\McpSuite\Service\Server\Deferred;
 use TheVosCache\McpSuite\Service\Server\Handler;
 use TheVosCache\McpSuite\Service\Server\Service;
@@ -25,7 +28,12 @@ class DemoService extends ServiceDefinition
 
     public bool $stopped = false;
 
-    public function __construct(private readonly string $home) {}
+    public readonly SessionCodes $codes;
+
+    public function __construct(private readonly string $home)
+    {
+        $this->codes = new SessionCodes('ask the user for the code in the demo');
+    }
 
     public function name(): string
     {
@@ -52,18 +60,18 @@ class DemoService extends ServiceDefinition
         return [
             'cli' => ['*'],
             'reader' => ['note.list', 'wait'],
-            'session' => ['take'],
+            'session' => ['take', 'code.use', 'note.clear'],
         ];
     }
 
     public function errorCodes(): array
     {
-        return ['full'];
+        return ['full', ...SessionCodes::ERROR_CODES];
     }
 
     public function handlers(): array
     {
-        return [new DemoNotes($this), new DemoTake];
+        return [new DemoNotes($this), new DemoTake, new DemoCodes($this)];
     }
 
     public function status(Service $service): array
@@ -76,6 +84,11 @@ class DemoService extends ServiceDefinition
         $service->timers()->every(60, function () {
             $this->ticks++;
         });
+    }
+
+    public function disconnected(Connection $connection, Service $service): void
+    {
+        $this->codes->forget($connection, $service);
     }
 
     public function stopping(Service $service): void
@@ -168,5 +181,46 @@ final class DemoTake implements Handler
         });
 
         return ['taking' => true];
+    }
+}
+
+/**
+ * Codes: a cli client shows one, a session that uses it may clear the notes.
+ */
+final class DemoCodes implements Handler
+{
+    public function __construct(private readonly DemoService $demo) {}
+
+    public function methods(): array
+    {
+        return ['code.issue', 'code.sessions', 'code.drop', 'code.use', 'note.clear'];
+    }
+
+    public function handle(Call $call): array
+    {
+        $codes = $this->demo->codes;
+
+        return match ($call->method) {
+            'code.issue' => ['code' => $codes->issue($call->connection, $call->service)],
+            'code.sessions' => ['sessions' => array_map(fn (CodeSession $session): array => $session->describe(), $codes->sessions($call->connection))],
+            'code.drop' => $this->drop($call),
+            'code.use' => ['since' => $codes->use($call->connection, $call->string('code'), $call->service)->since],
+            'note.clear' => $this->clear($call),
+        };
+    }
+
+    private function drop(Call $call): array
+    {
+        $this->demo->codes->drop($call->connection, $call->string('id'), $call->service);
+
+        return ['dropped' => true];
+    }
+
+    private function clear(Call $call): array
+    {
+        $this->demo->codes->require($call->connection);
+        $this->demo->notes = [];
+
+        return ['notes' => []];
     }
 }

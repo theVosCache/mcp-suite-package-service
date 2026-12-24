@@ -42,6 +42,14 @@ events on top. Built in this package (`Server\Service`, `Server\SocketServer`, `
 
 A tool may replace `status`, `subscribe`, `unsubscribe` or `service.stop` with its own handler; never `hello`.
 
+## Codes
+A tool may ask for a code for some methods (`Server\Codes\SessionCodes`). One client shows it, the user passes it on, and
+the client that uses it is allowed more until the code ends. The names of the methods are the tool's own.
+- Error codes: `code_needed`, `code_ended` (with `reason`; said once), `code_invalid`, `code_limited` (with
+  `retry_after_seconds`).
+- Events, only to the client that shows the code: `code.used`, `code.left`, `code.ended`, `code.limited`. They never hold
+  the code.
+
 ## Handing a connection over
 A handler may ask, during a request, for the connection's socket after the answer: the service writes the answer,
 stops reading the connection and gives the open socket to the handler (to pass it to another process). Not for a
