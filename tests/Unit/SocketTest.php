@@ -245,3 +245,19 @@ it('does not run its loop when it was stopped before the loop started', function
         ->and(file_exists($home.'/demo.sock'))->toBeFalse()
         ->and(file_exists($home.'/stopped'))->toBeTrue();
 });
+
+it('leaves the terminal of the client that started it', function () {
+    $home = temporaryFolder();
+    $GLOBALS['__homes'][] = $home;
+    $pid = demoClient($home, autostart: true)->call('status')['pid'];
+
+    expect(posix_getsid($pid))->toBe($pid)->not->toBe(posix_getsid(posix_getpid()));
+});
+
+it('stays in the terminal when a person started it', function () {
+    $home = temporaryFolder();
+    startDemo($home);
+    $pid = demoClient($home)->call('status')['pid'];
+
+    expect(posix_getsid($pid))->toBe(posix_getsid(posix_getpid()));
+});

@@ -11,6 +11,7 @@ use React\Socket\Connection as ReactConnection;
 use React\Socket\ConnectionInterface;
 use React\Socket\UnixServer;
 use RuntimeException;
+use TheVosCache\McpSuite\Service\Client\DetachedCommand;
 
 /**
  * The service on its Unix socket: one JSON object per line, one service per home (a lock file), the socket only for
@@ -87,6 +88,7 @@ final class SocketServer
             throw new RuntimeException("The {$this->definition->name()} service already runs for {$folder}.");
         }
         $this->lock = $lock;
+        self::leaveTerminal();
 
         if (file_exists($path)) {
             @unlink($path);
@@ -117,6 +119,23 @@ final class SocketServer
         $this->socket->on('connection', fn (ConnectionInterface $connection) => $this->accept($connection));
 
         $this->service->start();
+    }
+
+    /**
+     * A service that a client started belongs to nobody's terminal: with a session of its own, closing the client's
+     * terminal or Ctrl+C there does not stop it. `nohup` alone is not enough, because the service handles SIGHUP itself.
+     */
+    private static function leaveTerminal(): void
+    {
+        if (getenv(DetachedCommand::DETACHED) !== '1') {
+            return;
+        }
+        // Not for the commands that the service runs.
+        putenv(DetachedCommand::DETACHED);
+        unset($_ENV[DetachedCommand::DETACHED], $_SERVER[DetachedCommand::DETACHED]);
+        if (function_exists('posix_setsid')) {
+            posix_setsid();
+        }
     }
 
     public function stop(): void

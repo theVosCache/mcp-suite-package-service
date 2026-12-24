@@ -10,6 +10,9 @@ namespace TheVosCache\McpSuite\Service\Client;
  */
 final readonly class DetachedCommand implements Starter
 {
+    /** Tells the service that nobody holds it: it then leaves the terminal of the client (SocketServer). */
+    public const DETACHED = 'MCP_SUITE_DETACHED';
+
     /**
      * @param  list<string>  $command
      * @param  array<string, string>  $environment  set for the service (its home, for example)
@@ -29,6 +32,6 @@ final readonly class DetachedCommand implements Starter
             $this->environment,
         ));
 
-        return trim($prefix.' nohup '.implode(' ', array_map('escapeshellarg', $this->command)).' > /dev/null 2>&1 &');
+        return trim($prefix.' '.self::DETACHED.'=1 nohup '.implode(' ', array_map('escapeshellarg', $this->command)).' > /dev/null 2>&1 &');
     }
 }
