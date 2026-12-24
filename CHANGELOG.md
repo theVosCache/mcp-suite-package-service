@@ -5,6 +5,11 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `Server\Codes\SessionCodes`: short codes (`XXX-YYY`) that one client shows and the user gives to another, which may then
+  do more until the code ends. Codes are kept as a keyed hash in memory, end with the client that shows them, and wrong
+  codes are limited. What a code is for and what it allows stay with the tool.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added
