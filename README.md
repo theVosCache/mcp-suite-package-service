@@ -68,3 +68,7 @@ composer install
 
 Tests run on PHP 8.3, 8.4 and 8.5 (CI). The socket tests start the demo service (`tests/Fixtures`) as real processes
 in short `/tmp/mss-*` folders.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

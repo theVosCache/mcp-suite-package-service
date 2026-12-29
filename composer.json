@@ -2,7 +2,7 @@
     "name": "thevoscache/mcp-suite-service",
     "description": "The base backend service of an mcp-suite tool: one process per user that owns the data, a Unix socket, and the API standard every client of the tool uses.",
     "type": "library",
-    "license": "proprietary",
+    "license": "MIT",
     "require": {
         "php": "^8.3",
         "illuminate/console": "^13.0",
