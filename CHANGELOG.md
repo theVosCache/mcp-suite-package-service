@@ -5,6 +5,8 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-30
+
 ### Fixed
 - Every process of a tool holds its PHAR from its start (`ServiceServiceProvider`). In 0.5.0 that began with the first client,
   so an MCP process that had done only `initialize` died when its PHAR was removed.
