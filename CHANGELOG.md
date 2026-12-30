@@ -5,6 +5,8 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
 ### Added
 - A service whose own PHAR is removed, renamed or replaced stops itself within about 4 seconds, with its `stopping()` hook.
   Homebrew needs this: launchd can start the old version again during an upgrade.
