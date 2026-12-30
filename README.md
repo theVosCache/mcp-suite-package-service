@@ -49,7 +49,9 @@ twice in a row, the service stops as with `service.stop`, so `stopping()` runs. 
 version that is installed.
 
 PHP opens a PHAR again for every class it still has to load, and dies when the file is gone. So the service keeps one handle
-open on a file in its PHAR (`OwnFile::hold()`); then every class and file in it stays readable until the process ends.
+open on a file in its PHAR (`OwnFile::hold()`); then every class and file in it stays readable until the process ends. That
+file is the package's own `src/Server/unread.php`, which nothing else reads: PHP takes a file it read before from memory, and
+that keeps nothing open. A PHAR must not leave it out; without it the process says so on stderr and works as before 0.5.0.
 A `ServiceClient` that may start the service does the same. For a tool this means:
 - `stopping()` needs no list of classes to load early.
 - It cannot start a new process of its own version any more: that path is gone.

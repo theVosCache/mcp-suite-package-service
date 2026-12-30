@@ -129,3 +129,42 @@ it('lets an open session of the old version go on with the new version after an 
     expect($answered)->toBeTrue($session->getOutput().$session->getErrorOutput())
         ->and($stopped)->toBe(StopResult::Stopped);
 });
+
+it('keeps the PHAR readable for a client that read nothing new before the PHAR went', function () {
+    $folder = temporaryFolder();
+    makeServicePhar($folder.'/demo');
+    $lines = new InputStream;
+    $client = new Process([PHP_BINARY, $folder.'/demo', 'quiet'], env: ['DEMO_HOME' => $folder], input: $lines);
+    $client->start();
+    expect(waitUntil(fn () => $client->getOutput() === "ready\n"))->toBeTrue($client->getErrorOutput());
+
+    unlink($folder.'/demo');
+    $lines->write("\n");
+    $lines->close();
+    $client->wait();
+
+    expect($client->getOutput())->toBe("ready\nlate class, late file\n", $client->getErrorOutput())
+        ->and($client->getExitCode())->toBe(0);
+});
+
+it('goes on and says so when the file it holds is not in the PHAR', function () {
+    $folder = temporaryFolder();
+    makeServicePhar($folder.'/demo', without: 'service/Server/unread.php');
+    $client = new Process([PHP_BINARY, $folder.'/demo', 'quiet'], env: ['DEMO_HOME' => $folder], input: "\n");
+    $client->run();
+
+    expect($client->getOutput())->toBe("ready\nlate class, late file\n")
+        ->and($client->getErrorOutput())->toBe('Cannot keep '.realpath($folder)."/demo open: this process may fail after an update.\n");
+});
+
+it('holds a file that nothing else names', function () {
+    $named = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2).'/src', FilesystemIterator::SKIP_DOTS)) as $file) {
+        if (str_contains((string) file_get_contents($file->getPathname()), 'unread.php')) {
+            $named[] = $file->getFilename();
+        }
+    }
+
+    expect($named)->toBe(['OwnFile.php'])
+        ->and(filesize(dirname(__DIR__, 2).'/src/Server/unread.php'))->toBeGreaterThan(0);
+});

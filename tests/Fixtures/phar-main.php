@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /*
  * The main file of the test PHAR (makeServicePhar()): `serve:start` runs the demo service, `status` prints which
- * version answers, and `session` is a client that stays open: it prints the version at every line it gets.
+ * version answers, `session` is a client that stays open: it prints the version at every line it gets, and `quiet` is a
+ * client that reads nothing new from the PHAR after it was made, until it gets a line.
  */
 
 spl_autoload_register(static function (string $class): void {
@@ -61,6 +62,14 @@ if ($argv[1] === 'serve:start') {
         fwrite(STDERR, $exception->getMessage().PHP_EOL);
         exit(1);
     }
+    exit(0);
+}
+
+if ($argv[1] === 'quiet') {
+    $client = $definition->client(['client' => 'cli', 'name' => 'quiet']);
+    echo 'ready', PHP_EOL;
+    fgets(STDIN);
+    echo LateStop::text(), file_get_contents(__DIR__.'/late.txt'), PHP_EOL;
     exit(0);
 }
 
