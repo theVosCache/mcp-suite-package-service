@@ -130,11 +130,11 @@ it('lets an open session of the old version go on with the new version after an 
         ->and($stopped)->toBe(StopResult::Stopped);
 });
 
-it('keeps the PHAR readable for a client that read nothing new before the PHAR went', function () {
+it('keeps the PHAR readable for a process that read nothing new before the PHAR went', function (string $command) {
     $folder = temporaryFolder();
     makeServicePhar($folder.'/demo');
     $lines = new InputStream;
-    $client = new Process([PHP_BINARY, $folder.'/demo', 'quiet'], env: ['DEMO_HOME' => $folder], input: $lines);
+    $client = new Process([PHP_BINARY, $folder.'/demo', $command], env: ['DEMO_HOME' => $folder], input: $lines);
     $client->start();
     expect(waitUntil(fn () => $client->getOutput() === "ready\n"))->toBeTrue($client->getErrorOutput());
 
@@ -145,17 +145,17 @@ it('keeps the PHAR readable for a client that read nothing new before the PHAR w
 
     expect($client->getOutput())->toBe("ready\nlate class, late file\n", $client->getErrorOutput())
         ->and($client->getExitCode())->toBe(0);
-});
+})->with(['a client' => 'quiet', 'only the provider' => 'idle']);
 
-it('goes on and says so when the file it holds is not in the PHAR', function () {
+it('goes on and says so, only on stderr, when the file it holds is not in the PHAR', function (string $command) {
     $folder = temporaryFolder();
     makeServicePhar($folder.'/demo', without: 'service/Server/unread.php');
-    $client = new Process([PHP_BINARY, $folder.'/demo', 'quiet'], env: ['DEMO_HOME' => $folder], input: "\n");
+    $client = new Process([PHP_BINARY, $folder.'/demo', $command], env: ['DEMO_HOME' => $folder], input: "\n");
     $client->run();
 
     expect($client->getOutput())->toBe("ready\nlate class, late file\n")
         ->and($client->getErrorOutput())->toBe('Cannot keep '.realpath($folder)."/demo open: this process may fail after an update.\n");
-});
+})->with(['quiet', 'idle']);
 
 it('holds a file that nothing else names', function () {
     $named = [];

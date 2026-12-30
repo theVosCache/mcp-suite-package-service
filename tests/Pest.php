@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\ServiceProvider;
 use Tests\TestCase;
 
 uses(TestCase::class)->in('Feature');
@@ -51,6 +52,7 @@ function makeServicePhar(string $path, string $version = '1.0.0', string $withou
     $files = [
         'version' => $version,
         'late.txt' => 'late file',
+        'ServiceProvider.php' => (string) file_get_contents((string) (new ReflectionClass(ServiceProvider::class))->getFileName()),
         'fixtures/LateStop.php' => '<?php namespace Tests\Fixtures; final class LateStop { public static function text(): string { return "late class, "; } }',
     ];
     $script = <<<'PHP'

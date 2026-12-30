@@ -6,6 +6,8 @@ versions follow [semantic versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Every process of a tool holds its PHAR from its start (`ServiceServiceProvider`). In 0.5.0 that began with the first client,
+  so an MCP process that had done only `initialize` died when its PHAR was removed.
 - `OwnFile::hold()` keeps the PHAR readable in every process. In 0.5.0 it opened a file that PHP had in memory already, so
   the PHAR stayed readable only when the process read another new file from it afterwards. A service always did; a client
   that was quiet, such as an MCP process between two calls, still died with "Cannot open phar archive". It now opens
