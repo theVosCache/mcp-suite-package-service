@@ -16,7 +16,7 @@ final class OwnFile
     /** @var resource|null */
     private static $held = null;
 
-    /** @var array{int, int}|null */
+    /** @var array{int, int, int, int}|null */
     private readonly ?array $identity;
 
     public function __construct(public readonly string $path)
@@ -46,7 +46,8 @@ final class OwnFile
     }
 
     /**
-     * Whether the file is no longer at its path: removed, renamed, or another file in its place.
+     * Whether the file is no longer at its path: removed, renamed, another file in its place, or overwritten. After an
+     * overwrite in place (`cp`) the PHAR is not readable any more: the open handle then reads the new content.
      */
     public function isGone(): bool
     {
@@ -54,13 +55,13 @@ final class OwnFile
     }
 
     /**
-     * @return array{int, int}|null
+     * @return array{int, int, int, int}|null
      */
     private function identity(): ?array
     {
         clearstatcache(true, $this->path);
         $stat = is_file($this->path) ? @stat($this->path) : false;
 
-        return $stat === false ? null : [$stat['dev'], $stat['ino']];
+        return $stat === false ? null : [$stat['dev'], $stat['ino'], $stat['size'], $stat['mtime']];
     }
 }

@@ -10,7 +10,9 @@ versions follow [semantic versioning](https://semver.org/).
   Homebrew needs this: launchd can start the old version again during an upgrade.
 - The service, and a client that may start it, keep their PHAR readable after its file is gone (`Server\OwnFile`). Before,
   PHP died at the first class it still had to load.
-- `Client\ServiceStopper`: stop a service and wait until its process is gone.
+- `Client\ServiceStopper`: stop a service and wait until its process is gone, also one that speaks another API version.
+- The refusal of a `hello` with another API version has the service's version in `api`.
+- `ServiceClient` takes a `helloTimeout`.
 - `ServiceDefinition::stopTimeout()`: how long `serve:stop` waits, 30 seconds by default.
 - The tests run on PHP 8.6 too.
 

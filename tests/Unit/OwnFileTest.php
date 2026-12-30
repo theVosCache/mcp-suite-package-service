@@ -11,10 +11,10 @@ use TheVosCache\McpSuite\Service\Client\StopResult;
 use TheVosCache\McpSuite\Service\Server\OwnFile;
 use TheVosCache\McpSuite\Service\Server\SocketServer;
 
-it('sees that its file was removed, renamed or replaced', function () {
+it('sees that its file was removed, renamed, replaced or overwritten', function () {
     $folder = temporaryFolder();
     $gone = [];
-    foreach (['kept', 'removed', 'renamed', 'replaced'] as $name) {
+    foreach (['kept', 'removed', 'renamed', 'replaced', 'overwritten'] as $name) {
         file_put_contents("{$folder}/{$name}", 'x');
         $files[$name] = new OwnFile("{$folder}/{$name}");
     }
@@ -23,11 +23,13 @@ it('sees that its file was removed, renamed or replaced', function () {
     file_put_contents($folder.'/new', 'x');
     rename($folder.'/new', $folder.'/replaced');
 
+    file_put_contents($folder.'/overwritten', 'new content');
+
     foreach ($files as $name => $file) {
         $gone[$name] = $file->isGone();
     }
 
-    expect($gone)->toBe(['kept' => false, 'removed' => true, 'renamed' => true, 'replaced' => true])
+    expect($gone)->toBe(['kept' => false, 'removed' => true, 'renamed' => true, 'replaced' => true, 'overwritten' => true])
         ->and(OwnFile::running())->toBeNull();
 });
 

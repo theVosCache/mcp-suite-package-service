@@ -10,7 +10,7 @@
         "react/event-loop": "^1.5",
         "react/socket": "^1.16",
         "symfony/process": "^7.4 || ^8.0",
-        "thevoscache/mcp-suite-common": "dev-feat/homebrew as 0.6.0"
+        "thevoscache/mcp-suite-common": ">=0.6 <1.0"
     },
     "autoload": {
         "psr-4": {

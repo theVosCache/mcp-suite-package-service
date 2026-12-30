@@ -53,9 +53,16 @@ final class ServiceStopper
      */
     private function ask(float $until): bool
     {
-        $client = $this->definition->client(['client' => $this->definition->managementKind(), 'name' => 'stop'], autostart: false);
+        $client = $this->client($this->definition->apiVersion(), $until);
         try {
-            $this->pid = (int) ($client->hello()['service']['pid'] ?? 0);
+            try {
+                $hello = $client->hello();
+            } catch (ServiceError $error) {
+                $client->close();
+                $client = $this->client(self::spokenVersion($error) ?? throw $error, $until);
+                $hello = $client->hello();
+            }
+            $this->pid = (int) ($hello['service']['pid'] ?? 0);
             // The answer comes after the tool's stopping hook, which may take a while.
             $client->call('service.stop', timeout: max(1.0, $until - microtime(true)));
         } catch (ServiceError $error) {
@@ -68,6 +75,30 @@ final class ServiceStopper
         }
 
         return true;
+    }
+
+    private function client(int $api, float $until): ServiceClient
+    {
+        return new ServiceClient(
+            $this->definition->socketPath(),
+            ['client' => $this->definition->managementKind(), 'name' => 'stop'],
+            $api,
+            serviceName: $this->definition->name(),
+            helloTimeout: min(10.0, max(1.0, $until - microtime(true))),
+        );
+    }
+
+    /**
+     * The API version of a service that refused hello because it speaks another one: an older or newer version of the
+     * tool still runs, and that one has to stop too. Services before 0.5.0 of this package say it only in the message.
+     */
+    private static function spokenVersion(ServiceError $error): ?int
+    {
+        if (is_int($error->data['api'] ?? null)) {
+            return $error->data['api'];
+        }
+
+        return preg_match('/speaks API version (\d+), not \d+/', $error->getMessage(), $match) === 1 ? (int) $match[1] : null;
     }
 
     public function pid(): ?int

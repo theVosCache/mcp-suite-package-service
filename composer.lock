@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "885c91e503b7202e0463b8f57cc1bac3",
+    "content-hash": "4980b56ae3010d68866e6c84a2e0c17d",
     "packages": [
         {
             "name": "brick/math",
@@ -6464,16 +6464,16 @@
         },
         {
             "name": "thevoscache/mcp-suite-common",
-            "version": "dev-feat/homebrew",
+            "version": "0.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/theVosCache/mcp-suite-package-common.git",
-                "reference": "75714734d5ab857edbb9b21b6684690ca6b5d993"
+                "reference": "c133c3182ad9dcaccc65dbdf599e764e7f0de1a7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/theVosCache/mcp-suite-package-common/zipball/75714734d5ab857edbb9b21b6684690ca6b5d993",
-                "reference": "75714734d5ab857edbb9b21b6684690ca6b5d993",
+                "url": "https://api.github.com/repos/theVosCache/mcp-suite-package-common/zipball/c133c3182ad9dcaccc65dbdf599e764e7f0de1a7",
+                "reference": "c133c3182ad9dcaccc65dbdf599e764e7f0de1a7",
                 "shasum": ""
             },
             "require": {
@@ -6516,10 +6516,10 @@
             ],
             "description": "The parts every mcp-suite tool shares: safe file writes, the home folder, versions and builds, self-update, local time and the setup flow.",
             "support": {
-                "source": "https://github.com/theVosCache/mcp-suite-package-common/tree/feat/homebrew",
+                "source": "https://github.com/theVosCache/mcp-suite-package-common/tree/0.6.0",
                 "issues": "https://github.com/theVosCache/mcp-suite-package-common/issues"
             },
-            "time": "2026-12-30T11:33:19+00:00"
+            "time": "2026-12-30T11:49:38+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",
@@ -10893,18 +10893,9 @@
             "published-time": "2026-12-09T11:00:28+00:00"
         }
     ],
-    "aliases": [
-        {
-            "package": "thevoscache/mcp-suite-common",
-            "version": "dev-feat/homebrew",
-            "alias": "0.6.0",
-            "alias_normalized": "0.6.0.0"
-        }
-    ],
+    "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "thevoscache/mcp-suite-common": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

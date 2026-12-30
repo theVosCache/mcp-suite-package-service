@@ -30,6 +30,9 @@ final class StopCommand extends ServiceCommand
             $result = $stopper->stop();
         } catch (RuntimeException $exception) {
             $this->error($exception->getMessage());
+            $this->line($stopper->pid() === null
+                ? "The service still runs. Its process: lsof -t {$definition->socketPath()}"
+                : "The service still runs (process {$stopper->pid()}).");
 
             return self::FAILURE;
         }

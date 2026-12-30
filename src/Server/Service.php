@@ -240,7 +240,7 @@ final class Service
 
         $api = (int) ($params['api'] ?? 0);
         if ($api !== $this->definition->apiVersion()) {
-            throw ServiceError::invalid("The {$this->definition->name()} service speaks API version {$this->definition->apiVersion()}, not {$api}.");
+            throw new ServiceError(ServiceError::INVALID, "The {$this->definition->name()} service speaks API version {$this->definition->apiVersion()}, not {$api}.", ['api' => $this->definition->apiVersion()]);
         }
 
         $kinds = array_keys($this->definition->clientKinds());

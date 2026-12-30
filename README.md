@@ -61,6 +61,11 @@ runs, also when the tool was never set up. With a launchd agent it says that lau
 In a Homebrew cask `service:install`, and `DetachedCommand` (a client that starts the service), use `<prefix>/bin/<tool>`; `service:install` refuses
 when that link is not the tool's. With Homebrew's PHP, `service:install` uses `<prefix>/opt/<formula>/bin/php`, also outside a cask.
 
+Put a new PHAR in place with a rename (`mv`, `self-update`), not with `cp` over the old file. The service notices `cp` too and
+stops, but the open handle then reads the new content, so `stopping()` may fail at a class that was not loaded yet.
+
+`serve:stop` also stops a service that speaks another API version, such as one of an older version that still runs.
+
 ## Fit for aibus (checked against `ai-bus-mcp/docs/api/v1.md`)
 
 aibus moves to this package later. Every method of its API v1 has a place:
