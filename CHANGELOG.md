@@ -5,8 +5,34 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A service whose own PHAR is removed, renamed or replaced stops itself within about 4 seconds, with its `stopping()` hook.
+  Homebrew needs this: launchd can start the old version again during an upgrade.
+- The service, and a client that may start it, keep their PHAR readable after its file is gone (`Server\OwnFile`). Before,
+  PHP died at the first class it still had to load.
+- `Client\ServiceStopper`: stop a service and wait until its process is gone, also one that speaks another API version.
+- The refusal of a `hello` with another API version has the service's version in `api`.
+- `ServiceClient` takes a `helloTimeout`.
+- `ServiceDefinition::stopTimeout()`: how long `serve:stop` waits, 30 seconds by default.
+- The tests run on PHP 8.6 too.
+
 ### Changed
+- `serve:stop` waits until the service's process is gone, up to `stopTimeout()`, and fails when it still runs. It said
+  "Stopped" after 5 seconds, whatever happened. It succeeds when nothing runs. With a launchd agent it says that launchd
+  starts the service again.
+- `service:install` saves paths that survive an upgrade by Homebrew: `<prefix>/bin/<tool>` in a cask, and
+  `<prefix>/opt/<formula>/bin/php` with Homebrew's PHP. A client in a cask starts the service through that link too.
+- The package now needs `thevoscache/mcp-suite-common` (0.6 or later), for the class that knows a cask.
 - The license is MIT, see `LICENSE`. It was `proprietary`.
+
+### Fixed
+- A stop signal that comes while the service is stopping no longer runs `stopping()` a second time inside the first.
+- When `stopping()` fails, the socket and the lock are still released.
+
+### What a tool must change
+- Require `"thevoscache/mcp-suite-service": "^0.5"` and `"thevoscache/mcp-suite-common": "^0.6"`, with the repositories of
+  both in `composer.json`.
+- Run `service:install` again after the update, where it was used with Homebrew's PHP or a cask.
 
 ## [0.4.1] - 2026-12-24
 

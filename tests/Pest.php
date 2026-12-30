@@ -28,3 +28,78 @@ afterEach(function () {
     }
     $GLOBALS['__temporaryFolders'] = [];
 });
+
+/**
+ * A real PHAR with gzip-compressed files, as Box makes a tool's, that runs the demo service (Fixtures/phar-main.php).
+ * PHARs can only be written with phar.readonly off, so a separate PHP process makes it.
+ */
+function makeServicePhar(string $path, string $version = '1.0.0'): string
+{
+    $root = dirname(__DIR__);
+    $folders = [
+        'service' => "{$root}/src",
+        'common' => "{$root}/vendor/thevoscache/mcp-suite-common/src",
+        'event-loop' => "{$root}/vendor/react/event-loop/src",
+        'socket' => "{$root}/vendor/react/socket/src",
+        'stream' => "{$root}/vendor/react/stream/src",
+        'promise' => "{$root}/vendor/react/promise/src",
+        'dns' => "{$root}/vendor/react/dns/src",
+        'evenement' => "{$root}/vendor/evenement/evenement/src",
+        'fixtures' => "{$root}/tests/Fixtures",
+    ];
+    $files = [
+        'version' => $version,
+        'late.txt' => 'late file',
+        'fixtures/LateStop.php' => '<?php namespace Tests\Fixtures; final class LateStop { public static function text(): string { return "late class, "; } }',
+    ];
+    $script = <<<'PHP'
+        [$_, $path, $folders, $files] = $argv;
+        $phar = new Phar($path.'.phar');
+        foreach (json_decode($folders, true) as $name => $folder) {
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS)) as $file) {
+                $phar->addFile($file->getPathname(), $name.substr($file->getPathname(), strlen($folder)));
+            }
+        }
+        foreach (json_decode($files, true) as $name => $content) {
+            $phar->addFromString($name, $content);
+        }
+        $phar->addFile($folder.'/phar-main.php', 'main.php');
+        $phar->compressFiles(Phar::GZ);
+        $phar->setStub("#!/usr/bin/env php\n<?php Phar::mapPhar('demo.phar'); require 'phar://demo.phar/main.php'; __HALT_COMPILER();");
+        unset($phar);
+        rename($path.'.phar', $path);
+        chmod($path, 0755);
+        PHP;
+    exec(implode(' ', array_map('escapeshellarg', [PHP_BINARY, '-d', 'phar.readonly=0', '-r', $script, $path, json_encode($folders), json_encode($files)])).' 2>&1', $output, $exit);
+    if ($exit !== 0) {
+        throw new RuntimeException('Could not make a PHAR: '.implode("\n", $output));
+    }
+
+    return $path;
+}
+
+/**
+ * A temporary Homebrew prefix with a cask's receipt; installVersion() puts a version in it.
+ */
+function brewPrefix(string $token = 'demo'): string
+{
+    $prefix = (string) realpath(temporaryFolder());
+    mkdir("{$prefix}/bin");
+    mkdir("{$prefix}/Caskroom/{$token}/.metadata", recursive: true);
+    file_put_contents("{$prefix}/Caskroom/{$token}/.metadata/INSTALL_RECEIPT.json", '{}');
+
+    return $prefix;
+}
+
+function waitUntil(Closure $condition, float $seconds = 10): bool
+{
+    $until = microtime(true) + $seconds;
+    while (! $condition()) {
+        if (microtime(true) > $until) {
+            return false;
+        }
+        usleep(50_000);
+    }
+
+    return true;
+}

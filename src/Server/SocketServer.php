@@ -7,6 +7,7 @@ namespace TheVosCache\McpSuite\Service\Server;
 use Closure;
 use React\EventLoop\Loop;
 use React\EventLoop\LoopInterface;
+use React\EventLoop\TimerInterface;
 use React\Socket\Connection as ReactConnection;
 use React\Socket\ConnectionInterface;
 use React\Socket\UnixServer;
@@ -15,12 +16,15 @@ use TheVosCache\McpSuite\Service\Client\DetachedCommand;
 
 /**
  * The service on its Unix socket: one JSON object per line, one service per home (a lock file), the socket only for
- * this user (umask 0077 before it is made), stopped by SIGTERM, SIGINT, SIGHUP or service.stop. Runs on the ReactPHP loop;
- * writes to clients are buffered, so a client that does not read holds up nobody.
+ * this user (umask 0077 before it is made), stopped by SIGTERM, SIGINT, SIGHUP, service.stop, or when the PHAR it runs
+ * from is gone. Runs on the ReactPHP loop; writes to clients are buffered, so a client that does not read holds up nobody.
  */
 final class SocketServer
 {
     public const MAX_SOCKET_PATH = 100;
+
+    /** How often the service looks whether its own file is still there. */
+    private const OWN_FILE_SECONDS = 2.0;
 
     /** @var resource|null */
     private $lock = null;
@@ -34,6 +38,8 @@ final class SocketServer
     private bool $stopped = false;
 
     private ?Closure $onSignal = null;
+
+    private ?TimerInterface $ownFileTimer = null;
 
     public function __construct(private readonly ServiceDefinition $definition, ?LoopInterface $loop = null)
     {
@@ -74,6 +80,10 @@ final class SocketServer
 
     public function start(): void
     {
+        // Before anything else: from here on every class loads, also when the PHAR is removed meanwhile.
+        OwnFile::hold();
+        $ownFile = OwnFile::running();
+
         $path = $this->definition->socketPath();
         $folder = dirname($path);
         if (strlen($path) > self::MAX_SOCKET_PATH) {
@@ -118,7 +128,29 @@ final class SocketServer
 
         $this->socket->on('connection', fn (ConnectionInterface $connection) => $this->accept($connection));
 
+        if ($ownFile !== null) {
+            $this->watch($ownFile);
+        }
+
         $this->service->start();
+    }
+
+    /**
+     * Stops the service when its file is gone, because then something else updated or removed the tool: launchd or the
+     * next client starts the new version. Gone twice in a row, so a file that is put in place in two steps does not
+     * count.
+     */
+    public function watch(OwnFile $file, float $seconds = self::OWN_FILE_SECONDS): void
+    {
+        $gone = 0;
+        $this->ownFileTimer = $this->loop->addPeriodicTimer($seconds, function () use ($file, &$gone): void {
+            $gone = $file->isGone() ? $gone + 1 : 0;
+            if ($gone < 2) {
+                return;
+            }
+            fwrite(STDERR, "The {$this->definition->name()} service stops: {$file->path} was updated or removed.".PHP_EOL);
+            $this->service->stop();
+        });
     }
 
     /**
@@ -147,6 +179,10 @@ final class SocketServer
                 $this->loop->removeSignal($signal, $this->onSignal);
             }
             $this->onSignal = null;
+        }
+        if ($this->ownFileTimer !== null) {
+            $this->loop->cancelTimer($this->ownFileTimer);
+            $this->ownFileTimer = null;
         }
         $this->socket?->close();
         $this->socket = null;

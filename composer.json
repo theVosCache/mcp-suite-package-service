@@ -9,7 +9,8 @@
         "illuminate/support": "^13.0",
         "react/event-loop": "^1.5",
         "react/socket": "^1.16",
-        "symfony/process": "^7.4 || ^8.0"
+        "symfony/process": "^7.4 || ^8.0",
+        "thevoscache/mcp-suite-common": ">=0.6 <1.0"
     },
     "autoload": {
         "psr-4": {
@@ -43,5 +44,10 @@
         "laravel/pint": "^1.33",
         "orchestra/testbench": "^11.4",
         "pestphp/pest": "^4.7"
-    }
+    },
+    "repositories": [{
+        "name": "common",
+        "type": "vcs",
+        "url": "https://github.com/theVosCache/mcp-suite-package-common.git"
+    }]
 }

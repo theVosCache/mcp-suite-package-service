@@ -79,8 +79,17 @@ abstract class ServiceDefinition
     /** Runs when the service starts: timers, loading state. */
     public function boot(Service $service): void {}
 
-    /** Runs when the service stops. */
+    /**
+     * Runs once when the service stops, whatever stops it, also when the PHAR was removed. Files inside the PHAR and
+     * classes still load then; a new process of this version (the PHAR's path) does not start any more.
+     */
     public function stopping(Service $service): void {}
+
+    /** How many seconds `serve:stop` waits for the service to end: longer than stopping() may take. */
+    public function stopTimeout(): float
+    {
+        return 30.0;
+    }
 
     /** A client connected (before its hello). */
     public function connected(Connection $connection, Service $service): void {}

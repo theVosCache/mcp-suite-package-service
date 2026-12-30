@@ -23,6 +23,13 @@ final class ServiceInstallCommand extends ServiceCommand
             return self::FAILURE;
         }
 
+        $cask = $this->cask();
+        if ($cask !== null && $cask->link() === null) {
+            $this->error("{$cask->prefix}/bin/".basename($cask->file)." is not this tool's link, and any other path breaks at the next upgrade. Repair it with: brew reinstall --cask {$cask->token}");
+
+            return self::FAILURE;
+        }
+
         $agent = $this->launchAgent($definition);
         try {
             $agent->install($launchctl);

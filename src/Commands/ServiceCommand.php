@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace TheVosCache\McpSuite\Service\Commands;
 
 use Illuminate\Console\Command;
+use TheVosCache\McpSuite\Common\Install\HomebrewCask;
+use TheVosCache\McpSuite\Service\Install\StablePaths;
 use TheVosCache\McpSuite\Service\Launchd\LaunchAgent;
 use TheVosCache\McpSuite\Service\Server\ServiceDefinition;
 
@@ -24,6 +26,11 @@ abstract class ServiceCommand extends Command
         return $this->laravel->make(ServiceDefinition::class);
     }
 
+    protected function cask(): ?HomebrewCask
+    {
+        return $this->laravel->make('mcp-suite-service.cask');
+    }
+
     protected function launchAgent(ServiceDefinition $definition): LaunchAgent
     {
         // launchd's PATH has no php and none of the user's tools; the service and what it starts get the PATH of the
@@ -36,7 +43,7 @@ abstract class ServiceCommand extends Command
 
         return new LaunchAgent(
             $definition->launchAgentLabel(),
-            LaunchAgent::program($definition->serveCommand()),
+            LaunchAgent::program(StablePaths::command($definition->serveCommand(), $this->cask()), StablePaths::php()),
             $environment,
             $definition->logPath(),
             (string) $this->laravel->make('mcp-suite-service.agents_folder'),

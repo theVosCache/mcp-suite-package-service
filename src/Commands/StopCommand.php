@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace TheVosCache\McpSuite\Service\Commands;
 
 use RuntimeException;
+use TheVosCache\McpSuite\Service\Client\ServiceStopper;
+use TheVosCache\McpSuite\Service\Client\StopResult;
 
 /**
- * Stops the running service (launchd starts it again when it is installed with KeepAlive).
+ * Stops the running service and waits until it is gone; fails when it still runs. Nothing to stop is fine too.
+ * Homebrew runs this before it replaces or removes a version. launchd starts the service again when it is installed.
  */
 final class StopCommand extends ServiceCommand
 {
@@ -22,25 +25,34 @@ final class StopCommand extends ServiceCommand
             return self::FAILURE;
         }
 
-        $client = $definition->client(['client' => $definition->managementKind(), 'name' => 'stop'], autostart: false);
+        $stopper = new ServiceStopper($definition);
         try {
-            $client->call('service.stop');
+            $result = $stopper->stop();
         } catch (RuntimeException $exception) {
-            if (str_contains($exception->getMessage(), 'is not running')) {
-                $this->info("The {$definition->name()} service is not running.");
-
-                return self::SUCCESS;
-            }
             $this->error($exception->getMessage());
+            $this->line($stopper->pid() === null
+                ? "The service still runs. Its process: lsof -t {$definition->socketPath()}"
+                : "The service still runs (process {$stopper->pid()}).");
 
             return self::FAILURE;
         }
 
-        $until = microtime(true) + 5;
-        while (file_exists($definition->socketPath()) && microtime(true) < $until) {
-            usleep(50_000);
+        if ($result === StopResult::StillRunning) {
+            $process = $stopper->pid() === null ? 'it does not answer' : "process {$stopper->pid()}";
+            $this->error("The {$definition->name()} service still runs after {$definition->stopTimeout()} seconds ({$process}).");
+
+            return self::FAILURE;
         }
+        if ($result === StopResult::NotRunning) {
+            $this->info("The {$definition->name()} service is not running.");
+
+            return self::SUCCESS;
+        }
+
         $this->info("Stopped the {$definition->name()} service.");
+        if ($this->launchAgent($definition)->isInstalled()) {
+            $this->line('launchd starts it again. To end that: service:uninstall');
+        }
 
         return self::SUCCESS;
     }

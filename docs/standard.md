@@ -15,6 +15,7 @@ events on top. Built in this package (`Server\Service`, `Server\SocketServer`, `
 {"id": 1, "result": {"api": 1, "version": "0.4.0+2026.12.16.3", "service": {"pid": 4242, "started_at": "2026-12-16T09:00:00Z"}}}
 ```
 - `api` must be the tool's API version; `client` one of the tool's client kinds; `name` is for logs, never trusted.
+- A hello with another `api` is refused (`invalid`), with the service's own version in the error's `api`.
 - One hello per connection. Every other method before it is refused (`invalid`).
 
 ## Requests, answers, errors, events

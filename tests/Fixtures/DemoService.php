@@ -28,6 +28,8 @@ class DemoService extends ServiceDefinition
 
     public bool $stopped = false;
 
+    public int $stops = 0;
+
     public readonly SessionCodes $codes;
 
     public function __construct(private readonly string $home)
@@ -94,6 +96,12 @@ class DemoService extends ServiceDefinition
     public function stopping(Service $service): void
     {
         $this->stopped = true;
+        $this->stops++;
+        // A signal ends a sleep early, so this counts the time itself.
+        $until = microtime(true) + (float) getenv('DEMO_STOP_SECONDS');
+        while (microtime(true) < $until) {
+            usleep(20_000);
+        }
         // A real process leaves a mark, so a test can see the hook ran before the process ended.
         if (is_dir($this->home)) {
             file_put_contents($this->home.'/stopped', 'stopped');
