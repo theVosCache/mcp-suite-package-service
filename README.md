@@ -50,7 +50,7 @@ version that is installed.
 
 PHP opens a PHAR again for every class it still has to load, and dies when the file is gone. So the service keeps one handle
 open on a file in its PHAR (`OwnFile::hold()`); then every class and file in it stays readable until the process ends.
-A client that may start the service (`client()` with autostart) does the same. For a tool this means:
+A `ServiceClient` that may start the service does the same. For a tool this means:
 - `stopping()` needs no list of classes to load early.
 - It cannot start a new process of its own version any more: that path is gone.
 - What `stopping()` may take goes in `stopTimeout()` (30 seconds by default), which is how long `serve:stop` waits.
@@ -58,7 +58,7 @@ A client that may start the service (`client()` with autostart) does the same. F
 `serve:stop` waits until the process that it asked to stop is gone. It fails when that still runs, and succeeds when nothing
 runs, also when the tool was never set up. With a launchd agent it says that launchd starts the service again.
 
-In a Homebrew cask `service:install`, and a client that starts the service, use `<prefix>/bin/<tool>`; `service:install` refuses
+In a Homebrew cask `service:install`, and `DetachedCommand` (a client that starts the service), use `<prefix>/bin/<tool>`; `service:install` refuses
 when that link is not the tool's. With Homebrew's PHP, `service:install` uses `<prefix>/opt/<formula>/bin/php`, also outside a cask.
 
 ## Fit for aibus (checked against `ai-bus-mcp/docs/api/v1.md`)

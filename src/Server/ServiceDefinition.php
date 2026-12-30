@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace TheVosCache\McpSuite\Service\Server;
 
-use TheVosCache\McpSuite\Common\Install\HomebrewCask;
 use TheVosCache\McpSuite\Service\Client\DetachedCommand;
 use TheVosCache\McpSuite\Service\Client\ServiceClient;
-use TheVosCache\McpSuite\Service\Install\StablePaths;
 
 /**
  * What a tool tells the package about its service: where its socket is, its API version, its client kinds and the
@@ -145,23 +143,17 @@ abstract class ServiceDefinition
     }
 
     /**
-     * A blocking client of this service; with $autostart it starts the service when it is not running. In a Homebrew
-     * cask it starts the version that is installed then, so an open AI session goes on after an upgrade.
+     * A blocking client of this service; with $autostart it starts the service when it is not running.
      *
      * @param  array<string, mixed>  $identity  client, name, and what the tool adds
      */
     public function client(array $identity, bool $autostart = true): ServiceClient
     {
-        if ($autostart) {
-            // Such a client lives as long as its session: it must still work after the PHAR was replaced.
-            OwnFile::hold();
-        }
-
         return new ServiceClient(
             $this->socketPath(),
             $identity,
             $this->apiVersion(),
-            $autostart ? new DetachedCommand(StablePaths::command($this->serveCommand(), HomebrewCask::running()), $this->serviceEnvironment()) : null,
+            $autostart ? new DetachedCommand($this->serveCommand(), $this->serviceEnvironment()) : null,
             $this->name(),
         );
     }

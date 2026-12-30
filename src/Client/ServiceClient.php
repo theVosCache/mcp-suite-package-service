@@ -6,6 +6,7 @@ namespace TheVosCache\McpSuite\Service\Client;
 
 use Closure;
 use RuntimeException;
+use TheVosCache\McpSuite\Service\Server\OwnFile;
 use TheVosCache\McpSuite\Service\Server\ServiceError;
 
 /**
@@ -42,7 +43,12 @@ class ServiceClient
         private readonly ?Starter $starter = null,
         private readonly string $serviceName = 'tool',
         private readonly float $startTimeout = 10.0,
-    ) {}
+    ) {
+        if ($starter !== null) {
+            // Such a client lives as long as its session: it must still work after an update replaced its PHAR.
+            OwnFile::hold();
+        }
+    }
 
     /**
      * @return array<string, mixed> the answer to hello
