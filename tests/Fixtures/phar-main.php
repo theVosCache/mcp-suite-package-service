@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 /*
  * The main file of the test PHAR (makeServicePhar()): `serve:start` runs the demo service, `status` prints which
- * version answers, and `session` is a client that stays open: it prints the version at every line it gets.
+ * version answers, `session` is a client that stays open: it prints the version at every line it gets, and `quiet` is a
+ * client that reads nothing new from the PHAR after it was made, until it gets a line. `idle` is a command that only
+ * registered the package's provider.
  */
 
 spl_autoload_register(static function (string $class): void {
@@ -34,6 +36,7 @@ use Tests\Fixtures\DemoService;
 use Tests\Fixtures\LateStop;
 use TheVosCache\McpSuite\Service\Server\Service;
 use TheVosCache\McpSuite\Service\Server\SocketServer;
+use TheVosCache\McpSuite\Service\ServiceServiceProvider;
 
 $definition = new class((string) getenv('DEMO_HOME')) extends DemoService
 {
@@ -61,6 +64,22 @@ if ($argv[1] === 'serve:start') {
         fwrite(STDERR, $exception->getMessage().PHP_EOL);
         exit(1);
     }
+    exit(0);
+}
+
+if (in_array($argv[1], ['quiet', 'idle'], true)) {
+    if ($argv[1] === 'quiet') {
+        $client = $definition->client(['client' => 'cli', 'name' => 'quiet']);
+    } else {
+        require __DIR__.'/ServiceProvider.php';
+        (new ServiceServiceProvider(new class
+        {
+            public function bindIf(): void {}
+        }))->register();
+    }
+    echo 'ready', PHP_EOL;
+    fgets(STDIN);
+    echo LateStop::text(), file_get_contents(__DIR__.'/late.txt'), PHP_EOL;
     exit(0);
 }
 
