@@ -29,6 +29,8 @@ final class Service
 
     private int $nextId = 1;
 
+    private bool $stopping = false;
+
     public function __construct(private readonly ServiceDefinition $definition, private readonly Timers $timers)
     {
         $this->startedAt = gmdate('Y-m-d\TH:i:s\Z');
@@ -68,11 +70,21 @@ final class Service
         $this->onStop[] = $callback;
     }
 
+    /**
+     * Runs the tool's stopping hook once, also when a second stop (a signal) comes while the hook is still busy.
+     */
     public function stop(): void
     {
-        $this->definition->stopping($this);
-        foreach ($this->onStop as $callback) {
-            $callback();
+        if ($this->stopping) {
+            return;
+        }
+        $this->stopping = true;
+        try {
+            $this->definition->stopping($this);
+        } finally {
+            foreach ($this->onStop as $callback) {
+                $callback();
+            }
         }
     }
 

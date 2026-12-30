@@ -14,8 +14,11 @@ client kinds and methods. Part of the mcp-suite workspace (`theVosCache/mcp-suit
 | Socket path | `Server\SocketPath` | Where the socket goes (`socketIn()`): `<home>/run/` as a PHAR and in tests; `~/.dev/<tool>/` in the dev build (`APP_ENV=local`), with `<file>-<hash>.sock` in a git worktree. |
 | Core | `Server\Service` | The standard without a socket: hello, the client-kind check, base methods, events (with a filter), long-polls, handing a connection over. |
 | Socket | `Server\SocketServer` | ReactPHP; the lock, umask 0077, the path check, signals; buffered writes so a slow client holds up nobody. |
+| Own file | `Server\OwnFile` | Keeps the running PHAR readable after its file is gone, and sees that it is gone. |
 | Timers | `Server\Timers`, `LoopTimers`, `ManualTimers` | The loop's timers, or timers a test runs by hand. |
 | Client | `Client\ServiceClient`, `Client\DetachedCommand` | Blocking: hello, call with a timeout, events, start the service when missing, reconnect and a resume hook. |
+| Stop | `Client\ServiceStopper` | Asks the service to stop and waits until its process is gone (`serve:stop`). |
+| Homebrew | `Install\StablePaths` | Paths that survive an upgrade: the tool's link and PHP's fixed path. |
 | launchd | `Launchd\LaunchAgent`, `Launchctl` | The user agent with RunAtLoad and KeepAlive. |
 | Laravel | `ServiceServiceProvider`, `serve:start`, `serve:stop`, `service:install`, `service:uninstall` | The only part that uses Laravel. |
 | Testing | `Testing\InProcessClient` | A client of a `Service` in the same process. |
@@ -38,6 +41,25 @@ Bind it in the tool's service provider (`$this->app->singleton(ServiceDefinition
 and list `TheVosCache\McpSuite\Service\ServiceServiceProvider::class` in `config/app.php` (Laravel Zero does not
 discover package providers); the package registers `serve:start`, `serve:stop`, `service:install` and `service:uninstall`. A client:
 `$definition->client(['client' => 'cli', 'name' => 'status'])->call('status')`.
+
+## Updates by something else (Homebrew)
+
+A service built as a PHAR looks every 2 seconds whether its own file is still there. When it is removed, renamed or replaced,
+twice in a row, the service stops as with `service.stop`, so `stopping()` runs. launchd or the next client then starts the
+version that is installed.
+
+PHP opens a PHAR again for every class it still has to load, and dies when the file is gone. So the service keeps one handle
+open on a file in its PHAR (`OwnFile::hold()`); then every class and file in it stays readable until the process ends.
+A client that may start the service (`client()` with autostart) does the same. For a tool this means:
+- `stopping()` needs no list of classes to load early.
+- It cannot start a new process of its own version any more: that path is gone.
+- What `stopping()` may take goes in `stopTimeout()` (30 seconds by default), which is how long `serve:stop` waits.
+
+`serve:stop` waits until the process that it asked to stop is gone. It fails when that still runs, and succeeds when nothing
+runs, also when the tool was never set up. With a launchd agent it says that launchd starts the service again.
+
+In a Homebrew cask `service:install`, and a client that starts the service, use `<prefix>/bin/<tool>`; `service:install` refuses
+when that link is not the tool's. With Homebrew's PHP, `service:install` uses `<prefix>/opt/<formula>/bin/php`, also outside a cask.
 
 ## Fit for aibus (checked against `ai-bus-mcp/docs/api/v1.md`)
 
@@ -66,7 +88,7 @@ composer install
 ./vendor/bin/pint
 ```
 
-Tests run on PHP 8.3, 8.4 and 8.5 (CI). The socket tests start the demo service (`tests/Fixtures`) as real processes
+Tests run on PHP 8.3, 8.4, 8.5 and 8.6 (CI). The socket tests start the demo service (`tests/Fixtures`) as real processes
 in short `/tmp/mss-*` folders.
 
 ## License

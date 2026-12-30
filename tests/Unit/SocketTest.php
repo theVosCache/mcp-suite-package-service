@@ -261,3 +261,24 @@ it('stays in the terminal when a person started it', function () {
 
     expect(posix_getsid($pid))->toBe(posix_getsid(posix_getpid()));
 });
+
+it('runs the stopping hook once when a signal comes while it stops, and cleans up when the hook fails', function () {
+    $home = temporaryFolder();
+    $definition = new class($home) extends DemoService
+    {
+        public function stopping(Service $service): void
+        {
+            parent::stopping($service);
+            $service->stop();
+
+            throw new RuntimeException('the hook failed');
+        }
+    };
+    $server = new SocketServer($definition, new StreamSelectLoop);
+    $server->start();
+
+    expect(fn () => $server->service()->stop())->toThrow(RuntimeException::class, 'the hook failed')
+        ->and($definition->stops)->toBe(1)
+        ->and($server->isStopped())->toBeTrue()
+        ->and(file_exists($home.'/demo.sock'))->toBeFalse();
+});

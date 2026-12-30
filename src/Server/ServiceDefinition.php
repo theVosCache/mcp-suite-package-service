@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace TheVosCache\McpSuite\Service\Server;
 
+use TheVosCache\McpSuite\Common\Install\HomebrewCask;
 use TheVosCache\McpSuite\Service\Client\DetachedCommand;
 use TheVosCache\McpSuite\Service\Client\ServiceClient;
+use TheVosCache\McpSuite\Service\Install\StablePaths;
 
 /**
  * What a tool tells the package about its service: where its socket is, its API version, its client kinds and the
@@ -79,8 +81,17 @@ abstract class ServiceDefinition
     /** Runs when the service starts: timers, loading state. */
     public function boot(Service $service): void {}
 
-    /** Runs when the service stops. */
+    /**
+     * Runs once when the service stops, whatever stops it, also when the PHAR was removed. Files inside the PHAR and
+     * classes still load then; a new process of this version (the PHAR's path) does not start any more.
+     */
     public function stopping(Service $service): void {}
+
+    /** How many seconds `serve:stop` waits for the service to end: longer than stopping() may take. */
+    public function stopTimeout(): float
+    {
+        return 30.0;
+    }
 
     /** A client connected (before its hello). */
     public function connected(Connection $connection, Service $service): void {}
@@ -134,17 +145,23 @@ abstract class ServiceDefinition
     }
 
     /**
-     * A blocking client of this service; with $autostart it starts the service when it is not running.
+     * A blocking client of this service; with $autostart it starts the service when it is not running. In a Homebrew
+     * cask it starts the version that is installed then, so an open AI session goes on after an upgrade.
      *
      * @param  array<string, mixed>  $identity  client, name, and what the tool adds
      */
     public function client(array $identity, bool $autostart = true): ServiceClient
     {
+        if ($autostart) {
+            // Such a client lives as long as its session: it must still work after the PHAR was replaced.
+            OwnFile::hold();
+        }
+
         return new ServiceClient(
             $this->socketPath(),
             $identity,
             $this->apiVersion(),
-            $autostart ? new DetachedCommand($this->serveCommand(), $this->serviceEnvironment()) : null,
+            $autostart ? new DetachedCommand(StablePaths::command($this->serveCommand(), HomebrewCask::running()), $this->serviceEnvironment()) : null,
             $this->name(),
         );
     }
